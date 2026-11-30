@@ -162,7 +162,7 @@ function defaultInv(title){
   return v;
 }
 function defaultGuide(title){
-  const g = { published: false, label: '목공 동아리 목방 전시회', sub: '', dates: '', place: PLACE, sections: defaultSections(), staff: '', way: WAY, mapq: MAPQ, notes: '작품은 눈으로만 감상해 주세요.\n궁금한 점은 상주 중인 부원에게 물어봐 주세요.', map: { W: 1500, H: 1000, route: true, items: [] }, order: [], grp: [] };
+  const g = { published: false, label: '목공 동아리 목방 전시회', sub: '', dates: '', place: PLACE, sections: defaultSections(), staff: '', way: WAY, mapq: MAPQ, notes: '작품은 눈으로만 감상해 주세요.\n궁금한 점은 상주 중인 부원에게 물어봐 주세요.', map: { W: 1500, H: 1000, route: true, items: [] }, order: [], grp: [], leafMode: 'auto' };
   if (/온각|溫刻/.test(title || '')) Object.assign(g, { label: '목방 제40회 전시회', sub: '차가운 계절에 새긴 따스함',
     dates: '12월 24일(목) – 25일(금) 11:00 – 18:00\n12월 26일(토) 11:00 – 17:00' });
   g.map.items.push({ id: uid(), k: 'door', x: 100, y: 980, w: 120, h: 20, lab: '' });
@@ -172,7 +172,8 @@ function fromServer(g, title){
   const d = Object.assign(defaultGuide(title), clone(g || {}));
   d.map = Object.assign({ W: 1500, H: 1000, route: true, items: [] }, d.map || {});
   d.order = Array.isArray(d.order) ? d.order : [];
-  d.grp = Array.isArray(d.grp) ? d.grp.map(String) : [];   // 단체작품: 리플렛 이름 칸에 '단체작품'만
+  d.grp = Array.isArray(d.grp) ? d.grp.map(String) : [];
+  d.leafMode = ['auto', 'one', 'two'].includes(d.leafMode) ? d.leafMode : 'auto';   // 50판: 리플렛 작품 표를 몇 칸에   // 단체작품: 리플렛 이름 칸에 '단체작품'만
   d.sections = fixSections(d.sections);
   d.inv = Object.assign(defaultInv(title), (g && g.inv) || {}); d.inv.ev = null;   // 발표회는 다른 곳에서 해서 초대장에 안 넣어요
   d.way = WAY; d.mapq = MAPQ; if (!d.place) d.place = PLACE;
@@ -381,9 +382,16 @@ function coverHTML(){
     <div class="covd" style="${t ? `color:${esc(t.muted)}` : ''}">${esc([D.dates, D.place].filter(Boolean).join('\n'))}</div></div>`;
 }
 function loadCoverImg(){ $$('img[data-ph]:not([src])').forEach(im => photo(im.dataset.ph).then(src => { if (src) im.src = src; else im.remove(); })); }
+/* 50판: 작품이 많아 리플렛 작품 표가 두 칸으로 늘어나면 회장 · 동문 축사가 바깥쪽 첫 칸에 함께 들어가요 */
+const SP_MAX = 500;
+const spLen = x => (x && x.b ? x.b.replace(/\s+/g, '').length : 0);
+function spHint(){
+  const L = ['pres', 'alum'].map(id => spLen(S.D.sections.find(x => x.id === id))), n = L[0] + L[1];
+  return `작품이 많아 리플렛 작품 표가 두 칸으로 늘어나면 <b>회장 축사와 동문 축사가 한 칸에 함께</b> 들어가요. 그때는 <b>둘 합쳐 ${SP_MAX}자 안쪽</b>이면 글씨가 작아지지 않고 잘 들어가요. <span class="${n > SP_MAX ? 'warn' : ''}">지금 둘 합쳐 ${n}자${n > SP_MAX ? ` · ${n - SP_MAX}자 줄이면 좋아요` : ''}</span> (띄어쓰기 · 줄 바꿈은 빼고 세요)`;
+}
 function tabIntro(){
   const D = S.D, pres = D.sections.find(x => x.id === 'pres'), alum = D.sections.find(x => x.id === 'alum');
-  const sec = (x, hint) => `<div class="card stack" data-sid="${x.id}"><div class="row"><h2 style="margin:0">${esc(x.t)}</h2><span class="chip">${hint}</span></div>
+  const sec = (x, hint) => `<div class="card stack" data-sid="${x.id}"><div class="row"><h2 style="margin:0">${esc(x.t)}</h2><span class="chip">${hint}</span><span class="sp"></span><span class="muted small" data-spn="${x.id}">${spLen(x)}자</span></div>
       <textarea class="inp" data-fix="b" maxlength="3000" rows="${Math.min(14, Math.max(5, (x.b.match(/\n/g) || []).length + 2))}" placeholder="본문 (줄 바꿈이 리플렛에 그대로 들어가요)">${esc(x.b)}</textarea>
       <input class="inp" data-fix="s" value="${esc(x.s)}" maxlength="80" placeholder="끝에 붙일 이름 (선택) 예: 2026 2학기 목방 회장 39기 ○○○"></div>`;
   $('#tab').innerHTML = `
@@ -403,6 +411,7 @@ function tabIntro(){
   </div>
   ${sec(pres, '리플렛에만')}
   ${sec(alum, '리플렛에만')}
+  <p class="muted small sphint" id="sphint">${spHint()}</p>
   <div class="card stack"><div class="row"><h2 style="margin:0">임원진 소개</h2><span class="chip">리플렛 · 초대장(고르면)</span></div>
     <p class="muted small" style="margin:0">직책마다 '기수 이름 학과 학번'을 적어요. 빈 칸은 안 나와요. 차장 · 부원은 [+ 더하기]로 사람 수만큼 칸을 늘려요.</p>
     <div class="staff" id="staff">${staffHTML()}</div></div>
@@ -675,6 +684,12 @@ function tabPub(){
       <div class="row" style="margin-top:auto"><button class="btn primary sm" data-a="qr-sheet">보기 · 인쇄 · PDF</button></div></div>
     <div class="card stack"><h2>리플렛</h2>
       <p class="muted small" style="margin:0">A4 가로 3단 접지 · 앞뒤 2쪽. 축사 · 전시장 지도 · 임원진 · 작품 표가 들어가요.</p>
+      <label class="f" for="f-leafmode" style="margin-top:4px">작품 표</label>
+      <select class="inp" id="f-leafmode" data-leafmode>
+        <option value="auto" ${S.D.leafMode === 'auto' ? 'selected' : ''}>자동 · 한 칸에 안 들어가면 두 칸으로</option>
+        <option value="one" ${S.D.leafMode === 'one' ? 'selected' : ''}>한 칸 · 축사는 따로따로</option>
+        <option value="two" ${S.D.leafMode === 'two' ? 'selected' : ''}>두 칸 · 회장 · 동문 축사를 첫 칸에 함께</option></select>
+      <p class="muted small" style="margin:0">두 칸이면 작품 표가 동문 축사 자리까지 이어지고, 두 축사는 바깥쪽 첫 칸에 같이 들어가요.</p>
       <div class="row" style="margin-top:auto"><button class="btn primary sm" data-a="leaflet">보기 · 인쇄 · PDF</button></div></div>
   </div>`;
 }
@@ -796,6 +811,7 @@ svg .badge circle{fill:var(--head)}svg .badge text{fill:#fff;font-weight:700;fon
 .cover .ft .d{font-size:7.6pt;line-height:1.7;white-space:pre-line;color:${coverMuted}}
 .cover .ft .l{font-size:17pt;font-weight:800;margin-top:2mm;letter-spacing:-.01em}
 .wk h2{margin-bottom:.6em}
+.wk2[hidden]{display:none}.p3.two{padding-top:12mm}.p1 .alumslot .tx{margin-top:1.6em}.p1 .alumslot:empty{display:none}
 table{width:100%;border-collapse:collapse;font-size:.74em;line-height:1.35}
 th,td{border:.25mm solid #9aa09a;padding:1.1mm 1.2mm;text-align:center;vertical-align:middle}
 th{font-weight:700;background:#f1f3ef;color:var(--head)}
@@ -815,7 +831,7 @@ td.who{width:22mm}td.mt{width:23mm;color:#3e443f}
 </style></head><body>
 <div class="cap">바깥쪽 면 (1쪽)</div>
 <div class="page">
-  <div class="pn fit">${secBlock(A) || `<div class="empty">[소개] 탭의 회장 축사가<br>여기에 들어가요</div>`}</div>
+  <div class="pn fit p1"><div class="pres">${secBlock(A) || `<div class="empty">[소개] 탭의 회장 축사가<br>여기에 들어가요</div>`}</div><div class="alumslot"></div></div>
   <div class="pn fit">
     ${map ? `<h2>전시장 지도</h2><div class="mapb"><svg xmlns="http://www.w3.org/2000/svg" viewBox="${map.vb}">${map.body}</svg></div>` : '<h2>찾아오시는 길</h2>'}
     ${D.place ? `<div class="where"><i></i><span>${esc(D.place)}</span></div>` : ''}${D.way ? `<div class="way">${esc(D.way)}</div>` : ''}
@@ -830,18 +846,43 @@ td.who{width:22mm}td.mt{width:23mm;color:#3e443f}
 <div class="cap">안쪽 면 (2쪽) · 양면 인쇄는 짧은 쪽으로 넘기기</div>
 <div class="page">
   <div class="pn fit">${secBlock(B)}</div>
-  <div class="pn fit wk"><h2>작품 소개</h2>${rows ? `<table><thead><tr><th>번호</th><th>이름 (기수)</th><th>작품 이름</th><th>재료</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">출품 기획서가 들어오면<br>여기에 작품 표가 생겨요</div>'}</div>
-  <div class="pn fit">${secBlock(C) || `<div class="empty">[소개] 탭의 동문 축사가<br>여기에 들어가요</div>`}</div>
+  <div class="pn fit wk"><h2>작품 소개</h2>${rows ? `<table><thead><tr><th>번호</th><th>이름 (기수)</th><th>작품 이름</th><th>재료</th></tr></thead><tbody class="t1">${rows}</tbody></table>` : '<div class="empty">출품 기획서가 들어오면<br>여기에 작품 표가 생겨요</div>'}</div>
+  <div class="pn fit p3"><div class="alum">${secBlock(C) || `<div class="empty">[소개] 탭의 동문 축사가<br>여기에 들어가요</div>`}</div>
+    <div class="wk2" hidden><table><thead><tr><th>번호</th><th>이름 (기수)</th><th>작품 이름</th><th>재료</th></tr></thead><tbody class="t2"></tbody></table></div></div>
   <span class="tick" style="left:99mm;top:0"></span><span class="tick" style="left:198mm;top:0"></span><span class="tick" style="left:99mm;bottom:0"></span><span class="tick" style="left:198mm;bottom:0"></span>
 </div>
 <script>
 (function(){
+  var MODE = ${JSON.stringify(D.leafMode || 'auto')};
+  var over = function(p){ return p.scrollHeight > p.clientHeight + 1; };
+  function fitOne(p){
+    var min = p.classList.contains('wk') ? 6.6 : 7.4, f = 10.2; p.style.fontSize = f + 'pt';
+    while (over(p) && f > min){ f = Math.round((f - 0.2) * 10) / 10; p.style.fontSize = f + 'pt'; }
+    p.dataset.over = over(p) ? '1' : '';
+  }
+  /* 50판: 작품 표가 한 칸에 안 들어가면(또는 '두 칸'을 고르면) 동문 축사를 첫 칸으로 옮기고 표를 셋째 칸까지 이어요 */
+  function layout(two){
+    var t1 = document.querySelector('.t1'), t2 = document.querySelector('.t2'), al = document.querySelector('.alum'), slot = document.querySelector('.p1 .alumslot'), wk2 = document.querySelector('.wk2'), p3 = document.querySelector('.p3');
+    if (!t1 || !t2 || !al || !slot) return false;
+    while (t2.firstChild) t1.appendChild(t2.firstChild);
+    if (!two){ if (al.parentNode !== p3) p3.insertBefore(al, wk2); wk2.hidden = true; p3.classList.remove('two'); return false; }
+    slot.appendChild(al); wk2.hidden = false; p3.classList.add('two');
+    var wk = document.querySelector('.wk');
+    for (var f = 10.2; f >= 6.6; f = Math.round((f - 0.2) * 10) / 10){
+      wk.style.fontSize = p3.style.fontSize = f + 'pt';
+      while (t2.firstChild) t1.appendChild(t2.firstChild);
+      while (over(wk) && t1.children.length > 1) t2.insertBefore(t1.lastElementChild, t2.firstChild);
+      if (!over(p3)) break;
+    }
+    wk.dataset.over = over(wk) ? '1' : ''; p3.dataset.over = over(p3) ? '1' : '';
+    return true;
+  }
   function fit(){
-    document.querySelectorAll('.fit').forEach(function(p){
-      var min = p.classList.contains('wk') ? 6.6 : 7.4, f = 10.2; p.style.fontSize = f + 'pt';
-      while (p.scrollHeight > p.clientHeight + 1 && f > min){ f = Math.round((f - 0.2) * 10) / 10; p.style.fontSize = f + 'pt'; }
-      p.dataset.over = p.scrollHeight > p.clientHeight + 1 ? '1' : '';
-    });
+    var two = MODE === 'two';
+    layout(false);
+    if (!two){ document.querySelectorAll('.fit').forEach(fitOne); var wk = document.querySelector('.wk'); two = MODE === 'auto' && wk && wk.dataset.over === '1' && document.querySelector('.t1') && document.querySelector('.t1').children.length > 1; }
+    if (two){ layout(true); document.querySelectorAll('.fit').forEach(function(p){ if (!p.classList.contains('wk') && !p.classList.contains('p3')) fitOne(p); }); }
+    window.__two = two;
     var z = Math.min(1, (window.innerWidth - 24) / 1123); document.querySelectorAll('.page').forEach(function(pg){ pg.style.zoom = matchMedia('print').matches ? 1 : z; });
     window.__over = [].slice.call(document.querySelectorAll('.fit[data-over="1"]')).length;
   }
@@ -864,8 +905,8 @@ async function openSheet(kind){
   f.srcdoc = html;
   f.onload = () => setTimeout(() => {
     $$('[data-a="lf-print"],[data-a="lf-pdf"]').forEach(b => b.disabled = false);
-    let over = 0; try { f.contentWindow.__fit && f.contentWindow.__fit(); over = f.contentWindow.__over || 0; } catch(e){}
-    const m = $('#lfmsg'); if (m) m.textContent = kind === 'qr' ? 'A4 세로 한 장' : over ? `글이 넘치는 칸이 ${over}곳 있어요. 글을 조금 줄여 주세요.` : 'A4 가로 · 양면 인쇄(짧은 쪽으로 넘기기) · 3단 접기';
+    let over = 0, two = false; try { f.contentWindow.__fit && f.contentWindow.__fit(); over = f.contentWindow.__over || 0; two = !!f.contentWindow.__two; } catch(e){}
+    const m = $('#lfmsg'); if (m) m.textContent = kind === 'qr' ? 'A4 세로 한 장' : (over ? `글이 넘치는 칸이 ${over}곳 있어요. 글을 조금 줄여 주세요.` : 'A4 가로 · 양면 인쇄(짧은 쪽으로 넘기기) · 3단 접기') + (two ? ' · 작품이 많아 작품 표를 두 칸에 싣고, 회장 · 동문 축사는 첫 칸에 함께 넣었어요.' : '');
   }, 400);
 }
 const openLeaflet = () => openSheet('leaflet');
@@ -978,7 +1019,8 @@ function wire(){
   root.addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.f){ S.D[t.dataset.f] = t.value; markDirty(); if (['label', 'sub', 'dates', 'place'].includes(t.dataset.f) && $('#cov')){ $('#cov').innerHTML = coverHTML(); loadCoverImg(); } return; }
-    if (t.dataset.fix){ const x = S.D.sections.find(y => y.id === t.closest('[data-sid]').dataset.sid); if (!x) return; x[t.dataset.fix] = t.value; markDirty(); return; }
+    if (t.dataset.fix){ const x = S.D.sections.find(y => y.id === t.closest('[data-sid]').dataset.sid); if (!x) return; x[t.dataset.fix] = t.value; markDirty();
+      const c = $(`[data-spn="${x.id}"]`); if (c) c.textContent = spLen(x) + '자'; const h = $('#sphint'); if (h) h.innerHTML = spHint(); return; }
     if (t.dataset.sv !== undefined){ S.staff[+t.dataset.sv].v = t.value; S.D.staff = staffText(S.staff); markDirty(); return; }
     if (t.dataset.sr !== undefined){ S.staff[+t.dataset.sr].r = t.value.replace(/[:：]/g, '').slice(0, 12); S.D.staff = staffText(S.staff); markDirty(); return; }
     if (t.dataset.inv){ S.D.inv[t.dataset.inv] = t.value; markDirty(); return; }
@@ -999,6 +1041,7 @@ function wire(){
     if (t.dataset.w){ const it = itemById(S.D, S.sel); if (!it) return; snap(); const wid = t.dataset.w;
       S.D.map.items.forEach(x => { if (x.ws) x.ws = x.ws.filter(y => y !== wid); }); if (t.checked) it.ws.push(wid);
       normalize(S.D, S.works); markDirty(); drawMap(); drawSel(); drawOrder(); return; }
+    if (t.dataset.leafmode !== undefined){ S.D.leafMode = t.value; markDirty(); return; }
     if (t.dataset.grp !== undefined){ const id = t.dataset.grp; S.D.grp = S.D.grp.filter(x => x !== id); if (t.checked) S.D.grp.push(id); markDirty(); return; }
     if (t.dataset.place !== undefined){ snap(); const wid = t.dataset.place; S.D.map.items.forEach(x => { if (x.ws) x.ws = x.ws.filter(y => y !== wid); });
       const it = t.value && itemById(S.D, t.value); if (it) it.ws.push(wid); normalize(S.D, S.works); markDirty(); tabWorks(); return; }
@@ -1133,6 +1176,7 @@ svg .hit{fill:transparent;cursor:pointer}svg .hit.sel{cursor:move;touch-action:n
 .covk{font-size:12px;color:var(--muted)}.covt{font-family:"Gowun Batang",serif;font-size:34px;font-weight:700;line-height:1.1;margin-top:10px}.covs{margin-top:6px;color:var(--muted);font-size:13px}
 .covti{display:block;width:88%;margin:12px auto 0}.covd{white-space:pre-line;margin-top:14px;font-size:12.5px;line-height:1.6}
 .sgrp{margin-top:10px}.sgrp:first-child{margin-top:2px}.sgh{font-weight:700;font-size:14px;margin:0 0 2px;padding-top:8px;border-top:1px dashed var(--line)}.sgrp:first-child .sgh{border-top:0;padding-top:0}.sadd{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.sphint{margin:-4px 2px 4px;line-height:1.6}.sphint .warn{color:#b5553a;font-weight:600}
 .grpck{display:inline-flex;gap:6px;align-items:center;margin-top:6px;font-size:13.5px;cursor:pointer}.grpck input{margin:0}
 .srow{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:6px}.srow .sr0{margin:0}.srow .sr0 .inp{min-height:38px;font-size:13px;padding:6px 8px}
 .prevrow{align-items:center}

@@ -400,6 +400,7 @@ function makeCore(store, env) {
     return getAll(pw);
   }
 
+  const PASS = {};   // 50판: 이 사람만 수정 열기 { 전시회ID: { 학번: 열어 둔 시각(ms) } }
   return {
     getApplyInfo, apply, myRegs, cancelMine, getPublicSession, submitReview, changePassword,
     hostLogin: getAll, getAll, saveSession, deleteSession, setApplyOpen, setAttendance, hostCancelReg, promoteReg, moveReg, addReg,
@@ -456,6 +457,17 @@ function makeCore(store, env) {
       else { e = exhFind_(id); const renamed = e.title !== title; Object.assign(e, v);
         if (renamed) exhRowsOf(e.id).forEach(x => store.update('exh', Object.assign({}, x, { exhTitle: title }))); }
       return exhDetail_(e.id); },
+    /* 50판: 이 사람만 수정 열기 · 임원진 기획서 직접 추가 (서버 Annae.gs와 같아요) */
+    exhPassList(pw, exhId) { auth(pw); const m = PASS[exhId] || {}; const t = Date.now(); Object.keys(m).forEach(k => { if (!(m[k] > t)) delete m[k]; }); return { pass: Object.assign({}, m) }; },
+    exhPassSet(pw, exhId, sn, hours) { auth(pw); exhFind_(exhId); const m = PASS[exhId] = PASS[exhId] || {}; sn = String(sn || '').replace(/\D/g, ''); if (!sn) fail('학번이 없어요.');
+      const h = Number(hours) || 0; if (h > 0) m[sn] = Date.now() + Math.min(h, 24 * 14) * 3600e3; else delete m[sn]; return this.exhPassList(pw, exhId); },
+    exhFindX(exhId, sn, name) { const r = this.exhFind(exhId, sn, name); const u = Number((PASS[exhFind_(exhId).id] || {})[String(sn || '').replace(/\D/g, '')] || 0);
+      if (!r.canEdit && u > Date.now()){ r.canEdit = true; r.passUntil = u; } return r; },
+    exhUpdateAllX(exhId, sn, name, items, dels) { const u = Number((PASS[exhFind_(exhId).id] || {})[String(sn || '').replace(/\D/g, '')] || 0);
+      if (!(u > Date.now())) return this.exhUpdateAll(exhId, sn, name, items, dels);
+      const keep = window.exhOpenNow; window.exhOpenNow = () => true; try { return this.exhUpdateAll(exhId, sn, name, items, dels); } finally { window.exhOpenNow = keep; } },
+    exhAdminAdd(pw, exhId, items) { auth(pw); const keep = window.exhOpenNow; window.exhOpenNow = () => true;
+      try { this.exhSubmitAll(exhId, items); } finally { window.exhOpenNow = keep; } return exhDetail_(exhFind_(exhId).id); },
     /* 50판: 임원진이 기획서 고치기 (마감 뒤에도). 서버(Annae.gs)와 같아요: 부원 수정과 똑같이 저장하고 마감 검사만 건너뛰어요 */
     exhAdminEdit(pw, exhId, sn, name, items, dels) { auth(pw); const keep = window.exhOpenNow; window.exhOpenNow = () => true;
       try { this.exhUpdateAll(exhId, sn, name, items, dels || []); } finally { window.exhOpenNow = keep; } return exhDetail_(exhFind_(exhId).id); },
