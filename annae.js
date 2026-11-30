@@ -684,12 +684,7 @@ function tabPub(){
       <div class="row" style="margin-top:auto"><button class="btn primary sm" data-a="qr-sheet">보기 · 인쇄 · PDF</button></div></div>
     <div class="card stack"><h2>리플렛</h2>
       <p class="muted small" style="margin:0">A4 가로 3단 접지 · 앞뒤 2쪽. 축사 · 전시장 지도 · 임원진 · 작품 표가 들어가요.</p>
-      <label class="f" for="f-leafmode" style="margin-top:4px">작품 표</label>
-      <select class="inp" id="f-leafmode" data-leafmode>
-        <option value="auto" ${S.D.leafMode === 'auto' ? 'selected' : ''}>자동 · 한 칸에 안 들어가면 두 칸으로</option>
-        <option value="one" ${S.D.leafMode === 'one' ? 'selected' : ''}>한 칸 · 축사는 따로따로</option>
-        <option value="two" ${S.D.leafMode === 'two' ? 'selected' : ''}>두 칸 · 회장 · 동문 축사를 첫 칸에 함께</option></select>
-      <p class="muted small" style="margin:0">두 칸이면 작품 표가 동문 축사 자리까지 이어지고, 두 축사는 바깥쪽 첫 칸에 같이 들어가요.</p>
+      <p class="muted small" style="margin:0">작품이 많아 작품 표가 한 칸에 안 들어가면 알아서 동문 축사 자리까지 이어지고, 회장 · 동문 축사는 바깥쪽 첫 칸에 함께 들어가요.</p>
       <div class="row" style="margin-top:auto"><button class="btn primary sm" data-a="leaflet">보기 · 인쇄 · PDF</button></div></div>
   </div>`;
 }
@@ -853,7 +848,7 @@ td.who{width:22mm}td.mt{width:23mm;color:#3e443f}
 </div>
 <script>
 (function(){
-  var MODE = ${JSON.stringify(D.leafMode || 'auto')};
+  var MODE = 'auto';   // 50판: 늘 자동 (작품 표가 한 칸에 안 들어갈 때만 두 칸)
   var over = function(p){ return p.scrollHeight > p.clientHeight + 1; };
   function fitOne(p){
     var min = p.classList.contains('wk') ? 6.6 : 7.4, f = 10.2; p.style.fontSize = f + 'pt';
