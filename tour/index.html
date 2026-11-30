@@ -56,6 +56,14 @@ section.s{padding:44px 0 0}
 h2{font-family:var(--head);font-size:23px;margin:0 0 14px;letter-spacing:-.02em;display:flex;align-items:baseline;gap:10px}
 h2 small{font-family:var(--font);font-size:13px;color:var(--muted);font-weight:400}
 .intro p{margin:0 0 1em;white-space:pre-line}
+.club{margin:14px 0 6px}
+.club summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px 0;font-weight:600;font-size:15.5px}
+.club summary::-webkit-details-marker{display:none}
+.club summary .tg{font-style:normal;font-weight:500;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 8px;line-height:1.5;white-space:nowrap}
+.club summary .tg::before{content:"펼쳐보기"}.club[open] summary .tg::before{content:"접기"}
+.info a.ig{color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.club .intro{font-size:14.5px;line-height:1.85;color:var(--muted);padding-bottom:10px}
+
 .notes ul{list-style:none;margin:0;padding:0}
 .tx .intro p:last-child{margin-bottom:0}
 .sg{margin-top:16px;text-align:right;font-weight:700;color:var(--muted);font-size:14px}
@@ -264,6 +272,7 @@ const objHTML = o => [o.n ? `<span>${esc(o.n)}</span>` : '', esc(o.m || '')].fil
 function hi(s){ s = esc(s); if (!Q) return s; const q = esc(Q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return s.replace(new RegExp(q, 'gi'), m => `<mark>${m}</mark>`); }
 const match = w => !Q || [w.t, ...(w.who || []).map(p => p.n), ...(w.objs || []).map(o => o.n + ' ' + o.m)].join(' ').toLowerCase().includes(Q.toLowerCase());
 const isGrp = w => ((DATA && DATA.guide && DATA.guide.grp) || []).includes(w.id);   // 50판: 단체작품은 대표 오브제 하나만
+const INSTA = 'mokbang_konkuk';   // 50판: 동아리 인스타그램 아이디 (@ 없이)
 function workHTML(w){
   const long = (w.d || '').length > 170;
   return `<article class="work"><h3>${hi(w.t || '제목 없음')}</h3>${w.who && w.who.length ? `<div class="who">${whoHTML(w)}</div>` : ''}
@@ -288,18 +297,24 @@ function render(){
   const dates = (g.dates || '').trim(), place = (g.place || '').trim(), notes = (g.notes || '').split('\n').map(s => s.trim()).filter(Boolean);
   // 49판: [관람객 화면]에 체크한 글만 와요 (축사 · 임원진 · 찾아오시는 길은 리플렛과 초대장에). 예전 '전시 소개글'도 읽어요
   const secs = (Array.isArray(g.sections) ? g.sections : (g.intro ? [{ t: '전시 소개', b: g.intro, at: 'pre' }] : [])).filter(x => x.tour !== false && (x.b || '').trim());
-  const pre = secs.filter(x => x.at !== 'post'), post = secs.filter(x => x.at === 'post');
+  // 50판: '목방은 어떤 동아리인가요?'는 표지 바로 아래에 접어 두고, 누르면 펼쳐져요 (인스타그램 링크 함께)
+  const club = secs.find(x => (x.t || '').replace(/\s/g, '') === '목방은어떤동아리인가요?');
+  const rest = secs.filter(x => x !== club);
+  const pre = rest.filter(x => x.at !== 'post'), post = rest.filter(x => x.at === 'post');
+  const insta = String(g.insta || INSTA || '').replace(/^@/, '').trim();
   const hasMap = g.map && g.map.items && g.map.items.length;
   const secHTML = (x, i, id) => `<section class="s tx"${id ? ` id="${id}"` : ''}>${x.t ? `<h2>${esc(x.t)}</h2>` : ''}<div class="intro">${x.b.trim().split(/\n\s*\n/).map(p => `<p>${esc(p.trim().replace(/\s*\n\s*/g, ' '))}</p>`).join('')}</div>${x.s ? `<div class="sg">${esc(x.s)}</div>` : ''}</section>`;
   $('#nav').hidden = false;
-  $('#nav').innerHTML = `${secs.length ? `<a href="#${pre.length ? 'intro' : 'more'}">소개</a>` : ''}${hasMap ? '<a href="#map">지도</a>' : ''}<a href="#works">작품</a>`;
+  $('#nav').innerHTML = `${pre.length || post.length ? `<a href="#${pre.length ? 'intro' : 'more'}">소개</a>` : ''}${hasMap ? '<a href="#map">지도</a>' : ''}<a href="#works">작품</a>`;
   const total = (d.works || []).length, label = (g.label || '').trim() || '목공 동아리 목방 전시회';
   $('#app').innerHTML = `
   <div class="hero">
     ${t && t.title ? `<h1 class="sr">${esc(title)}</h1><img class="ti" data-img="${esc(t.title)}" alt="${esc(title)}" style="width:${t.titleW || 72}%"><div class="k alt" hidden>${esc(label)}</div>` : `<div class="k">${esc(label)}</div><h1>${esc(title)}</h1>`}
     ${g.sub && !(t && t.title) ? `<div class="sub">${esc(g.sub)}</div>` : ''}<span class="ac"></span>
-    ${dates || place ? `<dl class="info">${dates ? `<dt>일정</dt><dd>${esc(dates)}</dd>` : ''}${place ? `<dt>장소</dt><dd>${esc(place)}</dd>` : ''}</dl>` : ''}
+    ${dates || place || insta ? `<dl class="info">${dates ? `<dt>일정</dt><dd>${esc(dates)}</dd>` : ''}${place ? `<dt>장소</dt><dd>${esc(place)}</dd>` : ''}${insta ? `<dt>목방</dt><dd><a class="ig" href="https://www.instagram.com/${encodeURIComponent(insta)}/" target="_blank" rel="noopener">@${esc(insta)}</a></dd>` : ''}</dl>` : ''}
   </div>
+  ${club ? `<details class="club" id="club"><summary><span>${esc(club.t)}</span><em class="tg" aria-hidden="true"></em></summary>
+    <div class="intro">${club.b.trim().split(/\n\s*\n/).map(p => `<p>${esc(p.trim())}</p>`).join('')}</div></details>` : ''}
   ${pre.map((x, i) => secHTML(x, i, i ? '' : 'intro')).join('')}
   ${hasMap ? `<section class="s" id="map"><h2>전시장 지도</h2><div class="mapbox${BIG ? ' big' : ''}" id="mapbox"></div>
     <div class="maptools"><span>${stops.length ? '숫자 순서대로 둘러보세요. 숫자를 누르면 작품 설명으로 가요.' : ''}</span><button id="bigb">${BIG ? '작게 보기' : '크게 보기'}</button></div>
