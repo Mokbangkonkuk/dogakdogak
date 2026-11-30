@@ -813,7 +813,7 @@ select.term-sel:focus-visible{outline:2px solid var(--accent);outline-offset:2px
 /* 49판: 두 칸 나란히 (전시회 화면의 상주 · 안내서, 출품 첫 화면의 포스터 · 새로 신청) */
 .exh-duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch;margin:0 0 14px}
 .exh-duo>.panel{margin:0;display:flex;flex-direction:column;gap:10px}.exh-duo>.panel .actions{margin-top:auto}
-.exh-home{align-items:start}.exh-side{display:flex;flex-direction:column;gap:14px;min-width:0}.exh-side>.panel{margin:0}.exh-home .exh-poster{max-width:none}.exh-home .exh-poster.big{grid-column:1/-1;max-width:720px}
+.exh-home{align-items:start}.exh-merge{border:1px dashed var(--accent);border-radius:10px;padding:12px 14px;margin:10px 0;background:var(--surface)}.exh-mlist{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto;margin-bottom:8px}.exh-mlist .ck{display:flex;gap:8px;align-items:flex-start;font-size:14px}.exh-side{display:flex;flex-direction:column;gap:14px;min-width:0}.exh-side>.panel{margin:0}.exh-home .exh-poster{max-width:none}.exh-home .exh-poster.big{grid-column:1/-1;max-width:720px}
 @media (max-width:640px){.exh-duo{grid-template-columns:minmax(0,1fr)}}
 /* 49판: 휴대폰(과 미리보기의 모바일 화면)에서는 작은 포스터를 가운데에 두고, 아래로 [새로 출품 신청하기] → [보기 · 수정]. 포스터를 누르면 크게 */
 @media (max-width:640px){
@@ -1279,6 +1279,7 @@ function tookList(list) {
     .map(function (e) { return { m: e[1] == null ? null : Number(e[1]), t: String(e[2]) }; });
 }
 /* 전시회 출품: 받은 내용을 정리하고 빠진 게 있으면 알려 줘요 */
+var EXH_CO_MAX = 29;   // 50판: 공동 작품자 최대 (대표 포함 30명)
 function exhClean(f) {
   f = f || {};
   var cut = function (v, n) { return String(v == null ? '' : v).trim().slice(0, n); };
@@ -1288,8 +1289,8 @@ function exhClean(f) {
   }).filter(function (o) { return o.n || o.m || o.w || o.d || o.h; });
   var r = { name: cut(f.name, 20), sn: String(f.sn == null ? '' : f.sn).replace(/\D/g, '').slice(0, 12),
     gen: String(f.gen == null ? '' : f.gen).replace(/\D/g, '').slice(0, 3), work: cut(f.work, 60), objs: objs, desc: cut(f.desc, 1500) };
-  // 45판: 공동 작품자 (여럿이 함께 만든 작품). 이름 · 학번 · 기수, 9명까지
-  var co = (Array.isArray(f.co) ? f.co : []).slice(0, 9).map(function (p) {
+  // 45판: 공동 작품자 (여럿이 함께 만든 작품). 이름 · 학번 · 기수. 50판: 29명까지 (대표 포함 30명)
+  var co = (Array.isArray(f.co) ? f.co : []).slice(0, EXH_CO_MAX).map(function (p) {
     p = p || {}; return { name: cut(p.name, 20), sn: String(p.sn == null ? '' : p.sn).replace(/\D/g, '').slice(0, 12), gen: String(p.gen == null ? '' : p.gen).replace(/\D/g, '').slice(0, 3) };
   }).filter(function (p) { return p.name || p.sn || p.gen; });
   if (!r.name) throw new Error('이름을 적어 주세요.');
@@ -1504,7 +1505,7 @@ function groupSimilar(texts){
 
 /* ---------- 미리보기용 가짜 서버 · 튜토리얼 연습용 규칙은 demo.js에 따로 있어요 (42판) ----------
    실제 서버로 도는 사이트에서는 튜토리얼을 시작할 때만 불러와서, 앱을 처음 여는 게 가벼워요. */
-const DEMO_JS = 'demo.js?v=46';
+const DEMO_JS = 'demo.js?v=50';
 let Demo = null, demoJsP = null;
 function loadDemoJs(){
   if (window.dgBuildDemo) return Promise.resolve();
@@ -1549,7 +1550,7 @@ async function openSangjuAdmin(tab){
   catch(e){ show('exh'); EXA.msg = e.message; EXA.msgCls = 'err'; renderExhAdmin(); }
 }
 /* 49판: 전시 관람 안내(입구 QR 페이지 tour/)를 만드는 화면은 annae.js에 따로 있어요. 처음 열 때만 불러와요 */
-const ANNAE_JS = 'annae.js?v=49f';
+const ANNAE_JS = 'annae.js?v=50a';
 let anJsP = null;
 function loadAnnae(){
   if (window.dgAnnae) return Promise.resolve();
@@ -2218,7 +2219,7 @@ function renderExhibit_(){
   }
   const I = EXM.info || {}; const st = exhStateText(I);
   const others = ((EXM.all && EXM.all.list) || []).filter(e => e.open && e.id !== I.id).length;
-  const head = `<div class="brand">${BRAND_SVG(36)}<div><div class="tag">목공 동아리 목방 · 부원 누구나</div><h1>전시회 출품</h1></div></div>
+  const head = `<div class="brand">${BRAND_SVG(36)}<div><div class="tag">목공 동아리 목방 · ${EXM.admin ? '임원진' : '부원 누구나'}</div><h1>전시회 출품</h1></div></div>
     <div class="exh-head"><b>${esc(I.title || '')}</b><span class="chip ${st.cls}">${esc(st.t)}</span>${others && EXM.mode === 'home' ? `<button type="button" class="linkish" data-x="repick">다른 전시회 고르기</button>` : ''}</div>
     ${I.note ? `<p class="sub exh-note">${esc(I.note)}</p>` : ''}`;
   // 49판: 첫 화면은 왼쪽 포스터, 오른쪽에 [새로 출품 신청하기]와 그 아래 [신청한 내용 보기 · 수정]
@@ -2273,7 +2274,7 @@ function exhCoRows(co, fi){
         <label>학번: <input type="text" data-xc="sn" inputmode="numeric" maxlength="9" placeholder="9자리" value="${esc(p.sn)}" aria-label="${L} ${ci + 1} 학번"></label>
         <label>기수: <input type="text" data-xc="gen" inputmode="numeric" maxlength="3" placeholder="38" class="xd-short" value="${esc(p.gen)}" aria-label="${L} ${ci + 1} 기수">기</label>
       </div></div>`).join('')}
-    <div class="xd-row xd-coadd">${co.length < 9 ? `<button type="button" class="btn ghost sm" data-x="add-co">+ 공동 작품자 추가</button>` : ''}<span class="hint">여럿이 함께 만든 작품이면 같이 만든 사람을 적어요${co.length ? ` · 지금 ${co.length + 1}명` : ''}</span></div>
+    <div class="xd-row xd-coadd">${co.length < EXH_CO_MAX ? `<button type="button" class="btn ghost sm" data-x="add-co">+ 공동 작품자 추가</button>` : ''}<span class="hint">여럿이 함께 만든 작품이면 같이 만든 사람을 적어요${co.length ? ` · 지금 ${co.length + 1}명` : ''}</span></div>
   </div>`;
 }
 const exhSheetEl = i => document.querySelector(`#exh-form [data-fi="${i}"]`);
@@ -2325,14 +2326,14 @@ function exhSheetHTML(f, i, n){
   </section>`;
 }
 function exhFormHTML(){
-  const edit = EXM.mode === 'edit', n = EXM.fs.length, k = EXM.dels.length;
+  const edit = EXM.mode === 'edit', n = EXM.fs.length, k = EXM.dels.length, adm = !!EXM.admin;
   return `<div class="exh-form-wrap">
-    <h2>${edit ? '내 출품 신청서 수정' : '출품 신청서'} <span class="hint">칸을 눌러 바로 적어요 · 작품 하나에 기획서 한 장</span></h2>
+    <h2>${adm ? `임원진 · ${esc(EXM.nm)} 님 기획서 고치기` : edit ? '내 출품 신청서 수정' : '출품 신청서'} <span class="hint">${adm ? '마감 뒤에도 고칠 수 있어요 · 저장하면 바로 출품 목록에 반영돼요' : '칸을 눌러 바로 적어요 · 작품 하나에 기획서 한 장'}</span></h2>
     <form id="exh-form" class="xd-sheets" novalidate>${EXM.fs.map((f, i) => exhSheetHTML(f, i, n)).join('')}</form>
-    <div class="xd-addsheet">${n < 10 ? '<button type="button" class="btn" data-x="add-sheet">+ 신청서 추가</button>' : ''}<span class="hint">${n < 10 ? '다른 작품도 내고 싶으면 기획서를 한 장 더 붙여요. 아래 버튼 하나로 모두 함께 내요.' : '기획서는 한 사람에 10장까지예요.'}</span></div>
+    <div class="xd-addsheet"${adm ? ' hidden' : ''}>${n < 10 ? '<button type="button" class="btn" data-x="add-sheet">+ 신청서 추가</button>' : ''}<span class="hint">${n < 10 ? '다른 작품도 내고 싶으면 기획서를 한 장 더 붙여요. 아래 버튼 하나로 모두 함께 내요.' : '기획서는 한 사람에 10장까지예요.'}</span></div>
     ${k ? `<p class="msg err" role="status">저장하면 뺀 기획서 ${k}장은 출품이 취소돼요.</p>` : ''}
-    <div class="actions"><button class="btn primary" type="submit" form="exh-form" id="xf-go">${edit ? '모두 저장하기' : '출품 신청하기'}${n > 1 ? ` (${n}장)` : ''}</button><button class="btn ghost" type="button" data-x="${edit ? 'view' : 'home'}">취소</button><span class="msg err" id="xf-msg" role="status"></span></div>
-    <p class="hint">${edit ? '이름 · 기수를 고치면 내가 대표인 기획서 모두 같이 바뀌어요.' : '고칠 때는 [신청한 내용 보기 · 수정]에 지금 적은 학번과 이름을 넣으면 내 기획서가 한꺼번에 나와요.'}</p>
+    <div class="actions"><button class="btn primary" type="submit" form="exh-form" id="xf-go">${edit ? '모두 저장하기' : '출품 신청하기'}${n > 1 ? ` (${n}장)` : ''}</button><button class="btn ghost" type="button" data-x="${adm ? 'admin-back' : edit ? 'view' : 'home'}">취소</button><span class="msg err" id="xf-msg" role="status"></span></div>
+    <p class="hint">${adm ? '대표의 이름 · 기수를 고치면 그 사람이 대표인 기획서 모두 같이 바뀌어요. 학번은 못 바꿔요(바꾸려면 출품 삭제 뒤 다시 신청).' : edit ? '이름 · 기수를 고치면 내가 대표인 기획서 모두 같이 바뀌어요.' : '고칠 때는 [신청한 내용 보기 · 수정]에 지금 적은 학번과 이름을 넣으면 내 기획서가 한꺼번에 나와요.'}</p>
   </div>`;
 }
 /* Word 파일(.doc)로 받기: 전시기획서 표 그대로, 여러 명이면 한 장에 한 명씩 */
@@ -2385,6 +2386,7 @@ exV.addEventListener('click', e => {
   if (a === 'poster-zoom'){ const big = b.classList.toggle('big'); b.setAttribute('aria-label', big ? '포스터 작게 보기' : '포스터 크게 보기'); return; }
   if (a === 'repick'){ EXM.mode = 'pick'; renderExhibit(); window.scrollTo(0,0); return; }
   if (a === 'home'){ Object.assign(EXM, { mode: 'home', fs: null, msg: '' }); renderExhibit(); window.scrollTo(0,0); return; }
+  if (a === 'admin-back'){ const id = EXM.admin && EXM.admin.exId; Object.assign(EXM, { admin: null, mode: 'home', fs: null, info: null, recs: [], msg: '' }); show('exh'); if (id) openExhDetail(id); else openExhAdmin(); return; }
   if (a === 'new'){ exhOpenForm('new'); return; }
   if (a === 'edit'){ exhOpenForm('edit', { rid: b.dataset.rid }); return; }
   if (a === 'more'){ exhOpenForm('edit', { add: true }); return; }
@@ -2399,7 +2401,7 @@ exV.addEventListener('click', e => {
   if (a === 'add-obj'){ const f = EXM.fs[i]; if (f.objs.length >= 30) return; f.objs.push({ n: '', m: '', w: '', d: '', h: '' }); const L = exhSheetEl(i).querySelector('.xo-list'); L.innerHTML = exhObjRows(f.objs, i); exhLive(i); const ins = L.querySelectorAll('[data-xo="n"]'); ins[ins.length-1].focus(); return; }
   if (a === 'add-co' || a === 'rm-co'){
     const f = EXM.fs[i]; if (!f) return; f.co = f.co || [];
-    if (a === 'add-co'){ if (f.co.length >= 9) return; f.co.push({ name: '', sn: '', gen: '' }); }
+    if (a === 'add-co'){ if (f.co.length >= EXH_CO_MAX) return; f.co.push({ name: '', sn: '', gen: '' }); }
     else f.co.splice(Number(b.closest('[data-ci]').dataset.ci), 1);
     const box = exhSheetEl(i).querySelector('.xd-colist'); box.outerHTML = exhCoRows(f.co, i);
     if (a === 'add-co'){ const ins = exhSheetEl(i).querySelectorAll('[data-xc="name"]'); ins[ins.length - 1].focus(); }
@@ -2428,6 +2430,14 @@ exV.addEventListener('submit', async e => {
     else exhCleanAll(items, null);
   } catch(err){ m.className = 'msg err'; m.textContent = err.message; return; }
   $('#xf-go').disabled = true; m.className = 'msg'; m.textContent = '보내는 중…';
+  if (EXM.admin){   // 50판: 임원진이 고친 것 → 저장 뒤 출품 목록으로 돌아가요
+    try {
+      const exId = EXM.admin.exId, d = await withLoader(api('exhAdminEdit', S.pw, exId, EXM.sn, EXM.nm, items, EXM.dels));
+      Object.assign(EXM, { admin: null, mode: 'home', fs: null, info: null, recs: [], msg: '' });
+      show('exh'); EXA.id = exId; EXA.D = d; cacheSet(PWK, 'exhd_' + exId, d); EXA.msg = '기획서를 고쳐서 저장했어요.'; EXA.msgCls = 'ok'; renderExhAdmin(); window.scrollTo(0, 0);
+    } catch(err){ $('#xf-go').disabled = false; m.className = 'msg err'; m.textContent = /알 수 없는 요청/.test(err.message) ? '기획서 고치기는 앱스 스크립트의 Annae를 새 판으로 바꿔 붙이고 [새 버전]으로 배포하면 돼요.' : err.message; }
+    return;
+  }
   try {
     const d = edit ? await api('exhUpdateAll', EXM.info.id, EXM.sn, EXM.nm, items, EXM.dels) : await api('exhSubmitAll', EXM.info.id, items);
     const n = d.recs.length; const nme = d.me || { name: d.recs[0].name, sn: d.recs[0].sn, gen: d.recs[0].gen }; EXM.sn = nme.sn; EXM.nm = nme.name; EXM.me = nme;   // 이름을 고쳤으면 다음부터는 고친 이름으로 들어와요
@@ -2440,7 +2450,7 @@ exV.addEventListener('submit', async e => {
 /* ---------------- 임원진: 전시회 관리 탭 ----------------
    학습회 목록처럼 전시회가 카드로 나뉘어 보이고, 누르면 그 전시회의 설정 · 출품 목록이 열려요.
    전시회마다 구글 시트 파일이 따로 만들어져요 (실제 서버). */
-const EXA = { L: null, id: null, D: null, creating: false, open: {}, msg: '', msgCls: 'ok', armed: null, dropArmed: false, notice: false, poster: undefined };   // poster: 저장 전에 고른 포스터 (undefined면 바꾸지 않음)
+const EXA = { merge: null, L: null, id: null, D: null, creating: false, open: {}, msg: '', msgCls: 'ok', armed: null, dropArmed: false, notice: false, poster: undefined };   // poster: 저장 전에 고른 포스터 (undefined면 바꾸지 않음)
 /* 47판: 전시회 포스터 */
 const exhThumb = e => e && e.poster ? `<span class="exh-th">${phImg(e.poster, e.title + ' 포스터')}</span>` : '';
 const exhPosterNow = ex => EXA.poster !== undefined ? EXA.poster : ((ex && ex.poster) || '');
@@ -2573,6 +2583,31 @@ function exhNoticeHTML(ex){
     <div class="actions"><button type="button" class="btn primary sm" data-xa="copy-notice">공지글 복사</button><button type="button" class="btn ghost sm" data-xa="re-notice">다시 쓰기</button><span class="msg ok" id="ex-notice-msg" role="status"></span></div>
   </div>`;
 }
+/* 50판: 여러 장으로 나눠 낸 단체작품을 한 장으로 합쳐요.
+   이 기획서(대표)에 다른 장의 신청자 · 공동 작품자를 공동 작품자로 넣고, 오브제는 겹치지 않게 붙인 뒤 다른 장은 지워요 */
+const exhNormT = t => String(t || '').replace(/[\s\p{Extended_Pictographic}️]/gu, '').toLowerCase();
+function exhMergePlan(r, others){
+  const seen = new Set([r.sn]), co = [];
+  const add = p => { const sn = String(p.sn || ''); if (!sn || seen.has(sn)) return; seen.add(sn); co.push({ name: p.name, sn, gen: p.gen }); };
+  (r.co || []).forEach(add);
+  others.forEach(o => { add({ name: o.name, sn: o.sn, gen: o.gen }); (o.co || []).forEach(add); });
+  const ok = new Set(), objs = [];
+  [r].concat(others).forEach(x => (x.objs || []).forEach(o => { const k = (o.n || '') + '|' + (o.m || ''); if (ok.has(k) || objs.length >= 30) return; ok.add(k); objs.push(o); }));
+  const desc = (r.desc || '').trim() || (others.find(o => (o.desc || '').trim()) || {}).desc || '';
+  return { item: { id: r.id, name: r.name, gen: r.gen, work: r.work, objs, desc, co }, n: co.length + 1 };
+}
+function exhMergeHTML(r){
+  const M = EXA.merge; if (!M || M.id !== r.id) return '';
+  const L = ((EXA.D && EXA.D.list) || []).filter(x => x.id !== r.id);
+  const pick = L.filter(x => M.pick.has(x.id)), plan = exhMergePlan(r, pick);
+  return `<div class="exh-merge">
+    <b>이 기획서로 합칠 다른 기획서를 골라요</b>
+    <p class="hint" style="margin:2px 0 8px">고른 기획서의 신청자 · 공동 작품자가 이 기획서(대표 ${esc(r.name)})의 공동 작품자로 들어가고, 오브제는 겹치지 않게 붙어요. 고른 기획서는 지워져요. 제목이 같은 것은 미리 골라 뒀어요.</p>
+    <div class="exh-mlist">${L.map(x => `<label class="ck"><input type="checkbox" data-xmerge="${esc(x.id)}" ${M.pick.has(x.id) ? 'checked' : ''}><span><b>${esc(x.work)}</b> <span class="hint">${esc(x.name)}${(x.co || []).length ? ` 외 ${x.co.length}명` : ''} · ${esc(x.gen)}기</span></span></label>`).join('')}</div>
+    <div class="actions">${pick.length ? `<button type="button" class="btn sm ${M.armed ? 'danger armed' : 'primary'}" data-xa="merge-go" data-id="${esc(r.id)}">${M.armed ? `한 번 더 누르면 합쳐요 (${pick.length}장 지워짐)` : `${pick.length}장 합치기 → 모두 ${plan.n}명`}</button>` : '<span class="hint">합칠 기획서를 골라 주세요.</span>'}
+      ${plan.n > EXH_CO_MAX + 1 ? `<span class="msg err">한 기획서에는 ${EXH_CO_MAX + 1}명까지예요.</span>` : ''}<button type="button" class="btn sm ghost" data-xa="merge-x">그만두기</button></div>
+  </div>`;
+}
 function exhItemHTML(r, no){
   const open = !!EXA.open[r.id]; const armed = EXA.armed === r.id;
   return `<article class="exh-item${open ? ' open' : ''}">
@@ -2581,7 +2616,8 @@ function exhItemHTML(r, no){
       <span class="grow"><b>${esc(r.work)}</b><span class="c-meta"><span>${esc(r.name)}${(r.co || []).length ? ` 외 ${r.co.length}명` : ''}</span><span class="num">${esc(r.sn)}</span><span>${esc(r.gen)}기</span><span>작품(오브제) ${(r.objs || []).length}개</span><span class="hint">${esc(r.upd && r.upd !== r.at ? r.upd + ' 수정' : r.at + ' 신청')}</span></span></span>
       <span class="exh-caret" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
     ${open ? `<div class="exh-ib">${exhDocHTML(r)}
-      <div class="actions"><button type="button" class="btn sm" data-xa="print" data-id="${esc(r.id)}">기획서 인쇄</button>
+      ${exhMergeHTML(r)}
+      <div class="actions"><button type="button" class="btn sm primary" data-xa="aedit" data-id="${esc(r.id)}">기획서 고치기</button><button type="button" class="btn sm" data-xa="merge" data-id="${esc(r.id)}" aria-expanded="${!!(EXA.merge && EXA.merge.id === r.id)}">다른 기획서와 합치기</button><button type="button" class="btn sm" data-xa="print" data-id="${esc(r.id)}">기획서 인쇄</button>
         <button type="button" class="btn sm ghost" data-xa="word" data-id="${esc(r.id)}">Word로 받기</button>
         <span class="spacer"></span><button type="button" class="btn sm ghost ${armed ? 'danger armed' : 'danger-t'}" data-xa="del" data-id="${esc(r.id)}">${armed ? '한 번 더 누르면 삭제돼요' : '출품 삭제'}</button></div></div>` : ''}
   </article>`;
@@ -2613,6 +2649,32 @@ exA.addEventListener('click', async e => {
   if (a === 'word-all'){ const L = sorted(); if (L.length) exhWordDownload(L, D2.ex.title, `${D2.ex.title} 전시기획서 전체 (${L.length}장)`); return; }
   if (a === 'print'){ const r = D2.list.find(x => x.id === id); if (r) exhPrint(exhDocHTML(r, D2.ex.title)); return; }
   if (a === 'word'){ const r = D2.list.find(x => x.id === id); if (r) exhWordDownload([r], D2.ex.title, `${D2.ex.title} 전시기획서_${r.name}`); return; }
+  if (a === 'aedit'){   // 50판: 임원진이 부원 기획서를 고쳐요 (마감 뒤에도). 부원 수정 화면을 그대로 쓰고, 저장만 임원진 비밀번호로
+    const r = (D2.list || []).find(x => x.id === id); if (!r) return;
+    const ex = D2.ex || {};
+    Object.assign(EXM, { info: { id: ex.id || EXA.id, title: ex.title || '', open: ex.open, closeAt: ex.closeAt, note: '', poster: '' }, admin: { exId: EXA.id },
+      sn: r.sn, nm: r.name, me: { name: r.name, sn: r.sn, gen: r.gen }, recs: [Object.assign({}, r, { role: 'own' })], canEdit: true, msg: '' });
+    show('exhibit'); banner(''); exhOpenForm('edit', { rid: r.id }); return;
+  }
+  if (a === 'merge'){ if (EXA.merge && EXA.merge.id === id){ EXA.merge = null; renderExhAdmin(); return; }
+    const r = (D2.list || []).find(x => x.id === id); if (!r) return;
+    EXA.merge = { id, armed: false, pick: new Set((D2.list || []).filter(x => x.id !== id && exhNormT(x.work) === exhNormT(r.work)).map(x => x.id)) }; renderExhAdmin(); return; }
+  if (a === 'merge-x'){ EXA.merge = null; renderExhAdmin(); return; }
+  if (a === 'merge-go'){
+    const M = EXA.merge, r = (D2.list || []).find(x => x.id === id); if (!M || !r) return;
+    const others = (D2.list || []).filter(x => M.pick.has(x.id) && x.id !== id); if (!others.length) return;
+    const plan = exhMergePlan(r, others);
+    try { exhClean(Object.assign({ sn: r.sn }, plan.item)); } catch(err){ EXA.msg = '합칠 수 없어요: ' + err.message; EXA.msgCls = 'err'; renderExhAdmin(); return; }
+    if (!M.armed){ M.armed = true; renderExhAdmin(); return; }
+    b.disabled = true;
+    try {
+      let d = await withLoader(api('exhAdminEdit', S.pw, EXA.id, r.sn, r.name, [plan.item], []));
+      for (const o of others) d = await withLoader(api('exhDelete', S.pw, EXA.id, o.id));
+      EXA.D = d; cacheSet(PWK, 'exhd_' + EXA.id, d); EXA.merge = null; EXA.L = null; others.forEach(o => delete EXA.open[o.id]);
+      EXA.msg = `기획서 ${others.length + 1}장을 한 장으로 합쳤어요. 모두 ${plan.n}명이에요.`; EXA.msgCls = 'ok';
+    } catch(err){ EXA.msg = /알 수 없는 요청/.test(err.message) ? '합치기는 앱스 스크립트의 Annae를 새 판으로 바꿔 붙이고 [새 버전]으로 배포하면 돼요.' : err.message; EXA.msgCls = 'err'; if (EXA.merge) EXA.merge.armed = false; }
+    renderExhAdmin(); window.scrollTo(0, 0); return;
+  }
   if (a === 'del'){ if (EXA.armed !== id){ EXA.armed = id; renderExhAdmin(); return; }
     b.disabled = true; try { EXA.D = await api('exhDelete', S.pw, EXA.id, id); cacheSet(PWK, 'exhd_' + EXA.id, EXA.D); EXA.armed = null; delete EXA.open[id]; EXA.L = null; } catch(err){ EXA.msg = exhApiMsg(err); EXA.msgCls = 'err'; } renderExhAdmin(); return; }
   if (a === 'drop'){ if (!EXA.dropArmed){ EXA.dropArmed = true; renderExhAdmin(); return; }
@@ -2620,6 +2682,11 @@ exA.addEventListener('click', async e => {
     catch(err){ EXA.dropArmed = false; EXA.msg = exhApiMsg(err); EXA.msgCls = 'err'; } renderExhAdmin(); window.scrollTo(0, 0); return; }
 });
 /* 47판: 포스터 올리기 · 바꾸기 (사진은 바로 올리고, 전시회에는 [설정 저장하기]를 눌러야 걸려요) */
+exA.addEventListener('change', e => {   // 50판: 합칠 기획서 고르기
+  const t = e.target; if (!t.dataset || t.dataset.xmerge === undefined || !EXA.merge) return;
+  if (t.checked) EXA.merge.pick.add(t.dataset.xmerge); else EXA.merge.pick.delete(t.dataset.xmerge);
+  EXA.merge.armed = false; renderExhAdmin();
+});
 exA.addEventListener('change', async e => {
   const t = e.target; if (!t.matches || !t.matches('[data-xposter]')) return;
   const f = t.files && t.files[0]; if (!f) return;
@@ -2821,7 +2888,7 @@ function renderList(){
     `<option value="all"${sel==='all'?' selected':''}>전체 학기</option>`].join('');
   const shownS = ss.filter(s => sel === 'all' || termFor(s) === sel);
   $('#list-title').textContent = sel === 'all' ? '모든 학습회' : `${termLabel(sel)} 학습회`;
-  $('#ver').textContent = `앱 버전: 화면 18판 · 홈 화면 앱 49판 · 서버 ${D().version || '13판 이하'}`;
+  $('#ver').textContent = `앱 버전: 화면 18판 · 홈 화면 앱 50판 · 서버 ${D().version || '13판 이하'}`;
   const list = $('#list');
   const ranked = S.sortMode === 'rank';
   document.querySelectorAll('#sort-seg button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.sort === (ranked ? 'rank' : 'date'))));

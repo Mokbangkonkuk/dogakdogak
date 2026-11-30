@@ -456,6 +456,9 @@ function makeCore(store, env) {
       else { e = exhFind_(id); const renamed = e.title !== title; Object.assign(e, v);
         if (renamed) exhRowsOf(e.id).forEach(x => store.update('exh', Object.assign({}, x, { exhTitle: title }))); }
       return exhDetail_(e.id); },
+    /* 50판: 임원진이 기획서 고치기 (마감 뒤에도). 서버(Annae.gs)와 같아요: 부원 수정과 똑같이 저장하고 마감 검사만 건너뛰어요 */
+    exhAdminEdit(pw, exhId, sn, name, items, dels) { auth(pw); const keep = window.exhOpenNow; window.exhOpenNow = () => true;
+      try { this.exhUpdateAll(exhId, sn, name, items, dels || []); } finally { window.exhOpenNow = keep; } return exhDetail_(exhFind_(exhId).id); },
     exhDelete: (pw, exhId, id) => { auth(pw); exhFind_(exhId); store.remove('exh', String(id)); return exhDetail_(exhId); },
     exhDrop: (pw, id) => { auth(pw); exhFind_(id); EXL = EXL.filter(x => x.id !== id); return exhAdmin_(); },
     exhPoster: id => { id = String(id || ''); if (!id || !EXL.some(e => e.poster === id)) fail('포스터를 찾을 수 없어요.'); return env.readPhoto(id); },

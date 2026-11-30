@@ -3,7 +3,7 @@
    - 아이콘·글꼴·QR 라이브러리는 저장본을 먼저 써서 빨리 열려요.
    - 학습회 데이터(앱스 스크립트 서버)는 절대 저장하지 않아요.
    - 49판: 관람 안내 페이지(tour/)는 앱 화면으로 저장하지 않고 따로 저장해요. */
-const VERSION = 'dogak-v12';
+const VERSION = 'dogak-v13';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo.png', 'favicon.png'];
 
 self.addEventListener('install', e => {

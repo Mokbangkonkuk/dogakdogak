@@ -65,13 +65,13 @@ const num = v => { const n = Math.round(Number(String(v == null ? '' : v).replac
 function pubWorks(list){
   return (list || []).slice().sort((a, b) => String(a.at || '').localeCompare(String(b.at || ''))).slice(0, 300).map(r => {
     r = r || {};
-    const who = [{ n: cut(r.name, 20), g: cut(r.gen, 3).replace(/\D/g, '') }].concat((r.co || []).slice(0, 9).map(p => ({ n: cut(p && p.name, 20), g: cut(p && p.gen, 3).replace(/\D/g, '') }))).filter(p => p.n);
+    const who = [{ n: cut(r.name, 20), g: cut(r.gen, 3).replace(/\D/g, '') }].concat((r.co || []).slice(0, 29).map(p => ({ n: cut(p && p.name, 20), g: cut(p && p.gen, 3).replace(/\D/g, '') }))).filter(p => p.n);
     const objs = (r.objs || []).slice(0, 30).map(o => { o = o || {}; return { n: cut(o.n, 30), m: cut(o.m, 30), w: num(o.w), d: num(o.d), h: num(o.h) }; }).filter(o => o.n || o.m);
     return { id: cut(r.id, 40), t: cut(r.work, 60), who, objs, d: cut(r.desc, 1500) };
   }).filter(w => w.id && (w.t || w.who.length));
 }
 const whoText = w => (w.who || []).map(p => p.n + (p.g ? ` (${p.g}기)` : '')).join(', ');
-const objLine = o => [o.n, o.m, o.w && o.d && o.h ? `${o.w}×${o.d}×${o.h}mm` : ''].filter(String).join(' · ');
+const objLine = o => [o.n, o.m].filter(String).join(' · ');   // 50판: 안내 화면 · 리플렛에는 크기를 안 보여요 (기획서에만)
 
 /* 처음 만들 때 채워 둘 내용 (전시회 이름으로 골라요) */
 /* 해마다 그대로 쓸 수 있는 동아리 소개 (37회 '동심' 리플렛 글) */
@@ -180,7 +180,7 @@ function fromServer(g, title){
   return d;
 }
 /* 관람객 화면 · 리플렛에 보낼 것만 */
-const pubGuide = D => ({ label: D.label, sub: D.sub, dates: D.dates, place: D.place, sections: D.sections.filter(x => x.tour !== false).map(x => ({ t: x.t, b: x.b, s: x.s, at: x.at })), notes: D.notes, map: D.map, order: D.order });
+const pubGuide = D => ({ label: D.label, sub: D.sub, dates: D.dates, place: D.place, sections: D.sections.filter(x => x.tour !== false).map(x => ({ t: x.t, b: x.b, s: x.s, at: x.at })), notes: D.notes, map: D.map, order: D.order, grp: D.grp || [] });
 /* 초대장에 보낼 것 (Annae.gs의 gaInvite와 같은 모양) */
 const invData = D => ({ ex: { id: X.exhId, title: X.ex.title }, ready: true, theme: S.theme || { mode: 'default' },
   inv: { hello: D.inv.hello, text: D.inv.text, end: D.inv.end, days: D.inv.days.filter(x => /^\d{4}-\d\d-\d\d$/.test(x.d)).sort((a, b) => a.d < b.d ? -1 : 1), ev: D.inv.ev && /^\d{4}-\d\d-\d\d$/.test(D.inv.ev.d) ? D.inv.ev : null },
@@ -736,11 +736,12 @@ function splitSecs(secs){
   }
   return best.parts;
 }
+/* 50판: 리플렛 작품 표는 기수 순(낮은 기수부터), 단체작품은 맨 끝. 번호 칸은 그 작품이 놓인 전시대 번호 */
 function leafletRows(D){
-  const wmap = Object.fromEntries(S.works.map(w => [w.id, w])), used = new Set(), groups = [];
-  D.order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const ws = (it.ws || []).map(x => wmap[x]).filter(Boolean); ws.forEach(w => used.add(w.id)); if (ws.length) groups.push({ n: String(i + 1), ws }); });
-  const rest = S.works.filter(w => !used.has(w.id)); if (rest.length) groups.push({ n: '–', ws: rest });
-  return groups;
+  const standNo = {}; D.order.forEach((id, i) => { const it = itemById(D, id); (it && it.ws || []).forEach(w => { if (!standNo[w]) standNo[w] = String(i + 1); }); });
+  const grp = new Set(D.grp || []), gen = w => { const g = Number(((w.who || [])[0] || {}).g); return g > 0 ? g : 999; };
+  return S.works.map((w, i) => ({ w, i, g: grp.has(w.id) })).sort((x, y) => (x.g - y.g) || (gen(x.w) - gen(y.w)) || (x.i - y.i))
+    .map(x => ({ n: standNo[x.w.id] || '–', ws: [x.w] }));
 }
 async function leafletHTML(){
   const D = normalize(clone(S.D), S.works), t = S.theme && S.theme.mode === 'poster' ? Object.assign({ titleW: 72 }, S.theme) : null;
@@ -755,7 +756,7 @@ async function leafletHTML(){
   let prevR = null;
   const staff = (D.staff || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^([^:：]{1,12})\s*[:：]\s*(.*)$/); const r = m ? m[1].trim() : '', v = m ? m[2] : l, same = r && r === prevR; prevR = r; return `<div class="st${same ? ' same' : ''}"><span class="r">${esc(r)}</span><span>${esc(v)}</span></div>`; }).join('');
   const map = D.map.items.length ? mapSVG(D, { bs: 1.25 }) : null;
-  const rows = leafletRows(D).map(g => g.ws.map((w, k) => `<tr>${k ? '' : `<td class="no" rowspan="${g.ws.length}">${esc(g.n)}</td>`}<td class="who">${D.grp.includes(w.id) ? '단체작품' : (w.who || []).map(p => esc((p.g ? p.g + '기 ' : '') + p.n)).join('<br>')}</td><td class="wt">${esc(w.t || '')}</td><td class="mt">${esc([...new Set((w.objs || []).flatMap(o => String(o.m || '').split(/[,、·]/)).map(x => x.trim()).filter(Boolean))].join(', '))}</td></tr>`).join('')).join('');
+  const rows = leafletRows(D).map(g => g.ws.map((w, k) => `<tr>${k ? '' : `<td class="no" rowspan="${g.ws.length}">${esc(g.n)}</td>`}<td class="who">${D.grp.includes(w.id) ? '단체작품' : (w.who || []).map(p => esc((p.g ? p.g + '기 ' : '') + p.n)).join('<br>')}</td><td class="wt">${esc(w.t || '')}</td><td class="mt">${esc([...new Set((D.grp.includes(w.id) ? (w.objs || []).slice(0, 1) : (w.objs || [])).flatMap(o => String(o.m || '').split(/[,、·]/)).map(x => x.trim()).filter(Boolean))].join(', '))}</td></tr>`).join('')).join('');
   const title = X.ex.title || '';
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} 리플렛</title>
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Gowun+Batang:wght@700&display=swap" rel="stylesheet">
