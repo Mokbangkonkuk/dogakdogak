@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#eef0eb">
 <meta name="description" content="목공 동아리 목방 전시회 관람 안내 · 전시 소개 · 지도 · 작품 설명">
 <title>목방 전시회 관람 안내</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="목방 전시회 관람 안내">
+<meta property="og:description" content="작품 설명과 전시장 지도를 볼 수 있어요">
+<meta property="og:image" content="https://mokbangkonkuk.github.io/dogakdogak/tour/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" sizes="48x48" href="../favicon.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -253,13 +260,14 @@ function loadImgs(){ document.querySelectorAll('img[data-img]:not([src])').forEa
 /* ---------- 그리기 ---------- */
 let DATA = null, Q = '', BIG = false, FOCUS = null;
 const whoHTML = w => (w.who || []).map(p => `<b>${hi(p.n)}</b>${p.g ? ` ${esc(p.g)}기` : ''}`).join(' · ');
-const objHTML = o => [o.n ? `<span>${esc(o.n)}</span>` : '', esc(o.m || ''), o.w && o.d && o.h ? `${o.w}×${o.d}×${o.h}mm` : ''].filter(Boolean).join(' · ');
+const objHTML = o => [o.n ? `<span>${esc(o.n)}</span>` : '', esc(o.m || '')].filter(Boolean).join(' · ');   // 50판: 크기는 안 보여요
 function hi(s){ s = esc(s); if (!Q) return s; const q = esc(Q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return s.replace(new RegExp(q, 'gi'), m => `<mark>${m}</mark>`); }
 const match = w => !Q || [w.t, ...(w.who || []).map(p => p.n), ...(w.objs || []).map(o => o.n + ' ' + o.m)].join(' ').toLowerCase().includes(Q.toLowerCase());
+const isGrp = w => ((DATA && DATA.guide && DATA.guide.grp) || []).includes(w.id);   // 50판: 단체작품은 대표 오브제 하나만
 function workHTML(w){
   const long = (w.d || '').length > 170;
   return `<article class="work"><h3>${hi(w.t || '제목 없음')}</h3>${w.who && w.who.length ? `<div class="who">${whoHTML(w)}</div>` : ''}
-    ${w.objs && w.objs.length ? `<ul>${w.objs.map(o => `<li>${objHTML(o)}</li>`).join('')}</ul>` : ''}
+    ${w.objs && w.objs.length ? `<ul>${(isGrp(w) ? w.objs.slice(0, 1) : w.objs).map(o => `<li>${objHTML(o)}</li>`).join('')}</ul>` : ''}
     ${w.d ? `<p class="d${long ? ' clip' : ''}">${esc(w.d)}</p>${long ? '<button class="more" data-more>더 보기</button>' : ''}` : ''}</article>`;
 }
 function render(){
