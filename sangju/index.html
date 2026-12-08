@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 상주 링크 미리보기 전용 페이지: 카톡 등에 보일 제목과 그림만 정하고, 바로 앱의 상주 화면으로 넘겨요 -->
+<title>목방 전시회 상주 시간표</title>
+<meta name="description" content="상주할 수 있는 시간 칠하기 · 확정된 시간표 보기">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="목방 木房">
+<meta property="og:title" content="목방 전시회 상주 시간표">
+<meta property="og:description" content="상주할 수 있는 시간 칠하기 · 확정된 시간표 보기">
+<meta property="og:image" content="https://mokbangkonkuk.github.io/dogakdogak/sangju/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.png">
+<script>
+  // sangju/?s=전시회ID → 앱의 상주 화면(../?v=s&s=전시회ID)으로 바로 이동
+  (function(){ var q = location.search.replace(/^\?/, ''); location.replace('../?v=s' + (q ? '&' + q : '') + location.hash); })();
+</script>
+<style>body{margin:0;font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#F6F7F4;color:#29302D;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center}a{color:#4F6B5D}</style>
+</head>
+<body>
+<p>상주 시간표로 가는 중…<br><a id="go" href="../?v=s">바로 가기</a></p>
+<script>document.getElementById('go').href = '../?v=s' + (location.search ? '&' + location.search.slice(1) : '');</script>
+</body>
+</html>
