@@ -627,7 +627,7 @@ function formStep2(mine){
   $('#fStep2').innerHTML = `
   <div class="card">
     <h2>2. 상주할 수 있는 시간을 모두 칠해 주세요</h2>
-    <p class="muted small" style="margin-top:-4px">${open ? '칸을 누르거나 손가락으로 쭉 끌면 한꺼번에 칠해져요. 다시 누르면 지워져요. 많이 칠할수록 배분이 고르게 돼요.' : '지금은 받지 않아요. 적어 둔 시간만 볼 수 있어요.'}</p>
+    <p class="muted small" style="margin-top:-4px">${open ? '<b>' + minH(c.days) + '시간 이상</b> 칠해 주세요. 칸을 누르거나 손가락으로 쭉 끌면 한꺼번에 칠해져요. 다시 누르면 지워져요. 많이 칠할수록 배분이 고르게 돼요.' : '지금은 받지 않아요. 적어 둔 시간만 볼 수 있어요.'}</p>
     ${mine ? `<p class="small" style="margin:0 0 8px"><span class="chip on">저장된 응답을 불러왔어요</span></p>` : ''}
     <div class="gwrap"><div id="fGrid"></div></div>
     <div class="legend"><span><i style="background:var(--accent);border-color:var(--accent)"></i>가능</span><span><i></i>안 됨</span><span><i style="background:repeating-linear-gradient(135deg,transparent 0 3px,var(--soft) 3px 6px);border-color:transparent"></i>운영 안 하는 시간</span></div>
@@ -642,16 +642,20 @@ function formStep2(mine){
   const upd = () => {
     const ranges = rangesOf(sel, c.days);
     const tot = [...sel].filter(k => validKeys(c.days).has(k)).length;
-    $('#fSum').innerHTML = `고른 시간 <b>${tot}시간</b>` + (ranges.length ? '<br><span class="muted">' + ranges.map(x => esc(fmtDate(x.date)) + ' ' + x.rs.map(r => fmtRange(r[0], r[1])).join(', ')).join('<br>') + '</span>' : '');
+    const need = minH(c.days);
+    $('#fSum').innerHTML = `고른 시간 <b>${tot}시간</b>` + (open && tot < need ? ` <span style="color:var(--red)">· ${need - tot}시간 더 칠해 주세요</span>` : '') + (ranges.length ? '<br><span class="muted">' + ranges.map(x => esc(fmtDate(x.date)) + ' ' + x.rs.map(r => fmtRange(r[0], r[1])).join(', ')).join('<br>') + '</span>' : '');
   };
   drawGrid($('#fGrid'), c.days, {mode: open ? 'edit' : 'view', sel, onChange: () => { S.formDirty = true; upd(); }});
   upd();
   $('#fStep2').scrollIntoView({behavior:'smooth', block:'start'});
 }
+const MIN_H = 4;   // 부원 한 사람이 적어야 하는 최소 시간
+const minH = days => Math.min(MIN_H, validKeys(days).size);
 async function formSave(){
   const c = S.pub.cfg; const err = $('#fErr2'); err.textContent = '';
   const avail = [...S.formSel].filter(k => validKeys(c.days).has(k));
-  if (!avail.length) return err.textContent = '가능한 시간을 한 칸 이상 칠해 주세요';
+  const need = minH(c.days);
+  if (avail.length < need) return err.textContent = `가능한 시간을 ${need}시간 이상 칠해 주세요 (지금 ${avail.length}시간)`;
   const b = $('#fSave'); b.disabled = true; b.textContent = '저장하는 중…';
   try {
     const memo = $('#fMemo').value.trim();
