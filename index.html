@@ -2655,7 +2655,7 @@ exA.addEventListener('click', async e => {
   if (a === 'sangju'){ openSangjuAdmin(); return; }
   if (a === 'annae'){ openAnnaeAdmin(); return; }
   if (a === 'ga-link'){ const ok = await copyOut(tourLink(EXA.id)); const m = $('#ex-ga-msg'); if (m) m.textContent = ok ? '안내 화면(입구 QR) 링크를 복사했어요.' : tourLink(EXA.id); return; }
-  if (a === 'sj-link'){ const ok = await copyOut(SITE + '?v=s&s=' + encodeURIComponent(EXA.id)); const m = $('#ex-sj-msg'); if (m) m.textContent = ok ? '상주 링크를 복사했어요. 단톡방에 붙여 넣어 주세요.' : SITE + '?v=s&s=' + EXA.id; return; }
+  if (a === 'sj-link'){ const ok = await copyOut(SITE + 'sangju/?s=' + encodeURIComponent(EXA.id)); const m = $('#ex-sj-msg'); if (m) m.textContent = ok ? '상주 링크를 복사했어요. 단톡방에 붙여 넣어 주세요.' : SITE + 'sangju/?s=' + EXA.id; return; }
   if (a === 'refresh-list'){ try { EXA.L = await withLoader(api('exhAdmin', S.pw)); cacheSet(PWK, 'exha2', EXA.L); EXA.msg = ''; } catch(err){ EXA.msg = exhApiMsg(err); EXA.msgCls = 'err'; } renderExhAdmin(); return; }
   if (a === 'refresh'){ try { EXA.D = await withLoader(api('exhDetail', S.pw, EXA.id)); cacheSet(PWK, 'exhd_' + EXA.id, EXA.D); EXA.msg = ''; } catch(err){ EXA.msg = exhApiMsg(err); EXA.msgCls = 'err'; } renderExhAdmin(); return; }
   if (a === 'toggle'){ EXA.open[id] = !EXA.open[id]; EXA.armed = null; renderExhAdmin(); return; }
