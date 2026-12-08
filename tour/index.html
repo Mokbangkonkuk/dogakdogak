@@ -89,7 +89,7 @@ svg .wall{fill:var(--ink)}
 svg .door{fill:var(--accent)}svg .door.exit{fill:var(--wood)}
 svg .dl{fill:var(--ink);font-weight:700;font-family:var(--font)}
 svg .tx{fill:var(--muted);font-weight:500;font-family:var(--font)}
-svg .hold{fill:var(--bg);stroke:var(--dim)}svg .hold.has{stroke:var(--ink);fill:var(--soft)}
+svg .hold{fill:var(--bg);stroke:var(--dim)}svg .hold.has{stroke:var(--ink);fill:var(--soft)}svg .hold.hang{fill:var(--line);stroke:none}svg .hold.hang.has{fill:color-mix(in srgb,var(--accent) 50%,var(--bg))}
 svg .route{stroke:var(--accent);opacity:.7;stroke-linecap:round}
 svg .arw{fill:var(--accent)}
 svg .badge{cursor:pointer}
@@ -155,6 +155,7 @@ function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(
 const K = {
   stand: { name: '전시대', w: 40, h: 40, holds: true, hint: '작품을 올리는 네모 전시대' },
   table: { name: '긴 테이블', w: 180, h: 60, holds: true, hint: '작품 여러 개를 올리는 긴 책상' },
+  hang:  { name: '벽 걸이 자리', w: 200, h: 10, holds: true, hint: '벽에 작품을 거는 자리' },
   wall:  { name: '벽 · 칸막이', w: 300, h: 10 },
   door:  { name: '입구', w: 120, h: 20 },
   exit:  { name: '출구', w: 120, h: 20 },
@@ -186,7 +187,7 @@ function mapSVG(D, o){
   layer('text').forEach(it => { s += `<text data-g="${it.id}" x="${cx(it)}" y="${cy(it) + it.h * 0.22}" text-anchor="middle" class="tx" font-size="${it.h * 0.62}">${esc(it.lab || '글씨')}</text>`; });
   items.filter(it => HOLDS(it.k)).forEach(it => {
     const n = numOf(D, it.id), has = it.ws && it.ws.length;
-    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.08}" class="hold${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"/>`;
+    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * (it.k === 'hang' ? 0.5 : 0.08)}" class="hold${it.k === 'hang' ? ' hang' : ''}${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"/>`;
     if (!n && o.editor) s += `<text x="${cx(it)}" y="${cy(it) + BR * 0.3}" text-anchor="middle" class="empty" font-size="${BR * 0.8}">+</text>`;
   });
   // 동선: 입구 → 1번 → 2번 … → 출구

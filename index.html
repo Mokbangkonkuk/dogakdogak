@@ -1523,6 +1523,12 @@ body.mobile-sim .wrap .stackcol>.top,body.mobile-sim .wrap .stackcol>.toolbar,bo
 .att-more[open]{padding-bottom:14px}
 .att-roster > .panel{border:0;padding:0;background:none}
 .att-roster .rg-top,.att-roster .rg-top + .hint{display:none}
+/* 61판: 단체작품 체크 */
+.exh-item{position:relative}
+.exh-item .exh-ih{padding-right:112px}
+.exh-grp{position:absolute;right:40px;top:14px;z-index:1;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);cursor:pointer;background:var(--surface);padding:4px 8px;border:1px solid var(--line);border-radius:999px}
+.exh-grp input{margin:0;width:15px;height:15px;accent-color:var(--accent)}
+.exh-item.grp .exh-grp{color:var(--accent);border-color:var(--accent);font-weight:700}
 /* 61판: 출품 정리 순서 */
 .exh-sort{align-self:flex-start;margin:2px 0 -2px}
 /* 61판: 동문 선배 */
@@ -2236,7 +2242,7 @@ async function openSangjuAdmin(tab){
   catch(e){ show('exh'); EXA.msg = e.message; EXA.msgCls = 'err'; renderExhAdmin(); }
 }
 /* 49판: 전시 관람 안내(입구 QR 페이지 tour/)를 만드는 화면은 annae.js에 따로 있어요. 처음 열 때만 불러와요 */
-const ANNAE_JS = 'annae.js?v=59g';
+const ANNAE_JS = 'annae.js?v=62a';
 let anJsP = null;
 function loadAnnae(){
   if (window.dgAnnae) return Promise.resolve();
@@ -3344,7 +3350,7 @@ function renderExhList(){
   if (EXA.creating){ const t = $('#ex-title'); if (t && !t.value) t.focus({ preventScroll: true }); }
 }
 /* 50판: 전시회 화면 = 준비 순서 5단계 (위에서 아래로).
-   ① 출품 받기 → ② 단톡방 만들기 → ③ 출품 정리 → ④ 상주 시간표 → ⑤ 전시 안내서
+   ① 출품 받기 → ② 단톡방 만들기 → ③ 출품 정리 → ④ 작품 배치 → ⑤ 상주 시간표 → ⑥ 전시 안내서
    단계마다 할 일 체크가 있고, 끝난 단계는 ✓ · 지금 할 단계는 저절로 펼쳐져요. 체크는 서버(Annae.gs, 스크립트 속성 dg_xs_전시회ID)에 저장돼 임원진이 같이 봐요 */
 
 /* 리뉴얼: 휴대폰에서는 단계를 위에 가로 줄로 (①—②—③—④), 아래는 고른 단계만 화면 폭 가득 */
@@ -3473,7 +3479,7 @@ function onbFirstStops(){
     { go: onbOpenSession, el: '#s-steps .hstep', t: '준비는 ①~④ 순서대로', b: '신청 → 출석 · 만족도 → 진행자 기록 → 작업 설명서' },
     { el: '#s-head [data-act="edit-info"]', t: '고칠 땐 여기', b: '제목 · 일정 · 신청 기간 · 신청 글 모두.<br>전시회는 [✎ 전시회 수정]이에요.', rad: 18 },
     { go: onbOpenExh, el: () => onbXsteps() || onbFind('#v-exh [data-xa="new"]'),
-      t: () => onbXsteps() ? '전시회도 같은 방식' : '전시회는 여기서', b: () => onbXsteps() ? '출품 받기부터 전시 안내서까지 ①~⑤' : '학기마다 하나 · 만들면 ①~⑤ 준비 순서가 생겨요' },
+      t: () => onbXsteps() ? '전시회도 같은 방식' : '전시회는 여기서', b: () => onbXsteps() ? '출품 받기부터 전시 안내서까지 ①~⑥' : '학기마다 하나 · 만들면 ①~⑥ 준비 순서가 생겨요' },
     { el: '#fab .fab-cap, #fab .fab-tab', t: '막히면 ?', b: '궁금한 걸 찾거나 이 화면 설명을 다시 봐요.<br>⟳ 새로고침 · ← 뒤로 · 오른쪽으로 밀면 숨겨져요', rad: 30, pad: 4 },
     { modal: true, icon: 'check', t: '준비 완료!', b: '이제 첫 학습회를 열어 볼까요?<br>궁금하면 언제든 오른쪽 아래 ?', btn: '시작하기', go: () => { openList(); scrollTo(0, 0); } },
   ];
@@ -3493,7 +3499,7 @@ function onbKey(){
   if (v === 'session') return S.attOpen ? 'att' : 'session';
   if (v === 'exh') return EXA.creating ? 'exhcreate' : EXA.id ? 'exh' : 'exhlist';
   if (v === 'sangju'){ const p = sjPeek(); if (p.mode && p.mode !== 'admin') return null; return sjq('.wnav') ? 'sangjuwiz' : 'sangju'; }
-  if (v === 'annae') return 'annae';
+  if (v === 'annae'){ const p = window.dgAnnae && window.dgAnnae.peek ? window.dgAnnae.peek() : {}; return p.tab === 'works' ? 'place' : p.tab === 'map' ? null : 'annae'; }
   if (v === 'set') return 'set';
   return null;
 }
@@ -3526,9 +3532,9 @@ function onbScreenStops(k){
       { el: '#create button[data-mk="next"]', t: '[다음]으로 넘기기', b: '날짜는 1224, 시간은 6(오후 6시)처럼 숫자만 적어도 돼요', rad: 12, more: ['오전은 "오전 10"', '소요는 2 · 1.5 · 90분', '같은 수업을 여러 번 열면 [+ 회차 추가]'] } ],
     exhlist: [
       { el: '#v-exh [data-xa="new"]', t: '새 전시회', b: '학기마다 하나 · 출품이 쌓일 시트가 따로 생겨요', rad: 12 },
-      { el: '#v-exh .exh-card', t: '전시회 열기', b: '①~⑤ 준비 순서가 나와요' } ],
+      { el: '#v-exh .exh-card', t: '전시회 열기', b: '①~⑥ 준비 순서가 나와요' } ],
     exh: [
-      { el: () => onbXsteps(), t: '준비 순서 ①~⑤', b: '출품 받기 → 단톡방 → 출품 정리 → 상주 시간표 → 전시 안내서', more: ['② 단톡방: [이름 목록 복사] → 팀 채팅에 한 명씩 초대', '③ 출품 정리: 기획서 인쇄 · Word · 단체작품 합치기', '빠진 작품은 [+ 기획서 직접 추가]'] },
+      { el: () => onbXsteps(), t: '준비 순서 ①~⑥', b: '출품 받기 → 단톡방 → 출품 정리 → 작품 배치 → 상주 시간표 → 전시 안내서', more: ['② 단톡방: [이름 목록 복사] → 팀 채팅에 한 명씩 초대', '③ 출품 정리: 기획서 인쇄 · Word · 단체작품 합치기', '빠진 작품은 [+ 기획서 직접 추가]'] },
       { el: '#v-exh [data-xa="edit-ex"]', t: '전시회 수정', b: '이름 · 전시 일정 · 포스터<br>전시 일정은 상주 시간표 · 안내서가 가져다 써요', rad: 18 } ],
     exhcreate: [
       { el: '#exh-set .hstep', t: '새 전시회 6단계', b: '이름 → 출품 신청 → 전시 일정 → 안내 문구 → 포스터 → 최종 확인' },
@@ -3542,9 +3548,13 @@ function onbScreenStops(k){
       { el: sjBtn('부원 화면'), t: '부원 화면 보기', b: '부원에게 보이는 모습 그대로', rad: 12 },
       { el: '.bigtt', t: '표 칸 누르기', b: '그 시간에 되는 사람 중에서 직접 골라요', more: ['처음 나누기는 ② 배분 · 공개 → [균등하게 나누기]', '잘못 낸 응답은 [응답한 사람 ›]에서 삭제'] } ],
     annae: [
-      { el: '.tabs.hsteps', t: '안내서 5단계', b: '소개 → 전시회장 구성 → 작품 배치 → 안내 화면 · 리플렛 → 초대장', more: ['PC에서 하는 걸 추천해요'] },
+      { el: '.tabs.hsteps', t: '안내서 3단계', b: '소개 → 안내 화면 · 리플렛 → 초대장', more: ['작품 자리는 전시회 ④ 작품 배치에서 정해요'] },
       { el: '[data-a="sched-edit"]', t: '전시 일정', b: '[전시회 수정]의 일정을 그대로 써요 · 여기서 고쳐도 같이 바뀌어요', rad: 12 },
       { el: '#savebar', t: '저장', b: '바꾼 게 있을 때만 아래에 저장 줄이 떠요' } ],
+    place: [
+      { el: '.pl-sec.hi', t: '자리 정할 작품', b: '[자리 정하기] → 자리 고르기' },
+      { el: '#plmap', t: '지도 누르기', b: '그 자리에 놓인 작품 · [빼기] · [+ 작품 걸기]', rad: 18 },
+      { el: '.pl-draw', t: '전시대 · 벽 그리기', b: '전시대 · 테이블 · 벽 걸이 자리를 지도에 놓아요 · PC 권장', rad: 999 } ],
     set: [
       { el: '[data-set="pv-apply"]', t: '학습회 신청 미리보기', b: '참가자 눈에 보이는 신청 · 만족도 조사 화면' },
       { el: '[data-set="pv-exh"]', t: '전시회 신청 미리보기', b: '부원 눈에 보이는 출품 · 상주 화면' },
@@ -3554,12 +3564,12 @@ function onbScreenStops(k){
 }
 /* ----- 60판: 물어보기 (알약 ? → 검색 · 자주 묻는 것 · [거기로 가기]) -----
    AI 없이 써 둔 질문과 답에서 찾아요. 찾는 말(k)이 맞으면 먼저 나와요. */
-const FAQ = [{"i": 0, "c": "학습회 만들기", "q": "새 학습회는 어떻게 만들어요?", "a": "[+ 새 학습회] → 기본 정보 → 일정 → 신청 기간, 3단계 → [만들고 신청 링크 받기]", "k": ["만들기", "새 학습회", "추가", "열기", "새로"], "to": "new"}, {"i": 1, "c": "학습회 만들기", "q": "날짜 · 시간은 어떻게 적어요?", "a": "날짜는 1224처럼 숫자만 · 시작 6 = 오후 6시 · 오전은 \"오전 10\" · 소요는 2 · 1.5 · 90분", "k": ["날짜", "시간", "오전", "오후", "소요"], "to": "mk"}, {"i": 2, "c": "학습회 만들기", "q": "같은 수업을 여러 번 열려면?", "a": "[+ 회차 추가] · 한 회차를 며칠에 나눠 들으면 [+ 날짜 추가]", "k": ["회차", "여러 번", "나눠"], "to": "mk"}, {"i": 3, "c": "학습회 만들기", "q": "만든 학습회를 고치려면?", "a": "제목 아래 [✎ 학습회 수정] · 제목 · 회차 · 정원 · 유의사항 · 신청 기간 · 신청 글", "k": ["수정", "고치기", "바꾸기", "정원"], "to": "edit"}, {"i": 4, "c": "학습회 만들기", "q": "신청을 정해진 시간에 열고 닫으려면?", "a": "[학습회 수정] → 신청 열기 · 마감 예약 · 비우면 바로 열리고 직접 마감할 때까지 열림", "k": ["예약", "마감", "열기", "신청 기간"], "to": "edit"}, {"i": 5, "c": "학습회 만들기", "q": "보조 진행자는 어떻게 넣어요?", "a": "새 학습회 3단계의 [+ 보조 추가] · 만든 뒤엔 ③ 진행자 기록의 [보조 진행자 추가]", "k": ["보조", "진행자"], "to": "log"}, {"i": 6, "c": "신청 · 출석", "q": "신청 링크는 어떻게 보내요?", "a": "① 신청의 [신청 글 복사] → 단톡방에 붙여 넣기 · 글 안에 신청 링크가 있어요", "k": ["링크", "신청 글", "공지", "단톡방"], "to": "copy"}, {"i": 7, "c": "신청 · 출석", "q": "신청 마감은 어떻게 해요?", "a": "① 신청의 [마감하기] · 다시 열기도 가능", "k": ["마감", "닫기"], "to": "close"}, {"i": 8, "c": "신청 · 출석", "q": "대기자는 어떻게 돼요?", "a": "정원이 차면 대기 ○번 · 확정자가 취소되면 신청 순서대로 자동 확정 · ① 신청의 [신청 명단]에서 봐요", "k": ["대기", "대기자", "자동 확정", "순서", "대기번호"], "to": "list"}, {"i": 9, "c": "신청 · 출석", "q": "신청을 취소하려면?", "a": "취소는 진행자만: [신청 명단]에서 그 사람 [취소] · 참가자는 학술부장님께 연락", "k": ["취소", "빼기", "지우기", "환불", "못 와요", "불참"], "to": "list"}, {"i": 10, "c": "신청 · 출석", "q": "확정 문자는 어떻게 보내요?", "a": "[신청 명단] → [확정 안내 문구 복사] · [확정자 전화번호 복사]", "k": ["확정", "문자", "전화번호", "연락", "카톡"], "to": "list"}, {"i": 11, "c": "신청 · 출석", "q": "출석은 어떻게 체크해요?", "a": "② 출석 · 만족도의 [출석 체크] → 이름 누르기 (다시 누르면 취소) · 날짜가 여러 개면 날짜마다 · 학습회 날 시작 20분 전부터 열려요", "k": ["출석", "체크", "출석부", "출첵", "참석"], "to": "att"}, {"i": 12, "c": "신청 · 출석", "q": "신청 안 하고 온 사람은?", "a": "출석부 맨 아래 이름 · 학번 → [추가] · 바로 출석", "k": ["현장", "추가", "신청 안 함", "현장 참가", "명단 추가"], "to": "attadd"}, {"i": 13, "c": "신청 · 출석", "q": "참가자는 내 신청을 어디서 봐요?", "a": "신청 화면의 [내 신청 확인] · 학번 + 전화번호 뒤 4자리", "k": ["내 신청", "확인", "확정 여부"], "to": "pv"}, {"i": 14, "c": "만족도 · 기록", "q": "만족도 조사 QR은 어디서 띄워요?", "a": "② 출석 · 만족도의 QR 누르기 · 목록 카드의 [만족도 조사 QR 띄우기]", "k": ["QR", "만족도", "띄우기", "평가", "설문"], "to": "qr"}, {"i": 15, "c": "만족도 · 기록", "q": "만족도 조사 질문을 바꾸려면?", "a": "② 출석 · 만족도의 [문항 수정]", "k": ["문항", "질문", "설문"], "to": "rvedit"}, {"i": 16, "c": "만족도 · 기록", "q": "만족도 결과는 어디서 봐요?", "a": "② 위 평균 별점 누르기 → 문항별 점수 · 난이도 · 의견", "k": ["결과", "별점", "점수", "의견", "평균", "후기"], "to": "score"}, {"i": 17, "c": "만족도 · 기록", "q": "만족도 높은 학습회를 보려면?", "a": "목록의 [만족도 추천순] · 모든 학기를 점수 순으로", "k": ["추천", "순위", "인기"], "to": "sort"}, {"i": 18, "c": "만족도 · 기록", "q": "진행자 기록은 누가 써요?", "a": "③ 진행자 기록: 대표는 [기록 남기기] · 보조는 각자 · 마지막에 본인 PIN으로 잠금", "k": ["기록", "진행자", "PIN", "잠금", "회고"], "to": "log"}, {"i": 19, "c": "만족도 · 기록", "q": "작업 설명서는 뭐예요?", "a": "④ 작업 설명서: 다음 진행자를 위한 준비물 · 만드는 방법 · 안전 팁 · 한 화면씩 → [설명서 저장하기]", "k": ["설명서", "준비물", "만드는 방법"], "to": "guide"}, {"i": 20, "c": "만족도 · 기록", "q": "부원이 지난 설명서를 보려면?", "a": "[설정] → 설명서 열람 링크 [링크 복사] · 비밀번호 없이 봐요", "k": ["설명서", "열람", "부원", "자료", "지난"], "to": "lib"}, {"i": 21, "c": "전시회", "q": "새 전시회는 어떻게 만들어요?", "a": "[전시회] → [새 전시회 만들기] · 이름 → 출품 신청 → 전시 일정 → 안내 문구 → 포스터 → 최종 확인", "k": ["전시회", "만들기", "추가"], "to": "exnew"}, {"i": 22, "c": "전시회", "q": "전시 일정은 어디서 정해요?", "a": "[✎ 전시회 수정] 한 곳 · 상주 시간표 · 전시 안내서 · 초대장이 가져다 써요", "k": ["일정", "날짜", "기간", "장소", "전시 기간"], "to": "exedit"}, {"i": 23, "c": "전시회", "q": "출품 신청 링크는 어떻게 보내요?", "a": "① 출품 받기의 [출품 글 복사] · 링크만은 [링크만 복사]", "k": ["출품", "링크", "신청", "출품 신청", "작품 신청"], "to": "x1"}, {"i": 24, "c": "전시회", "q": "출품 마감은 어떻게 해요?", "a": "① 출품 받기의 [마감하기] · 마감 예약은 [전시회 수정]", "k": ["출품 마감", "닫기"], "to": "x1close"}, {"i": 25, "c": "전시회", "q": "전시 단톡방은 어떻게 만들어요?", "a": "② 단톡방 만들기: 카카오톡 팀 채팅 → [이름 목록 복사] → 한 명씩 초대 · 초대한 사람 체크", "k": ["단톡방", "초대", "팀 채팅"], "to": "x2"}, {"i": 26, "c": "전시회", "q": "기획서를 인쇄하거나 Word로 받으려면?", "a": "③ 출품 정리: 펼쳐서 [기획서 인쇄] · [Word로 받기] · 한꺼번에는 [전체 인쇄] · [전체 Word]", "k": ["인쇄", "워드", "기획서", "프린트", "출력", "다운로드"], "to": "x3"}, {"i": 27, "c": "전시회", "q": "나눠 낸 단체작품을 합치려면?", "a": "대표 장을 펼치고 [다른 기획서와 합치기]", "k": ["단체", "합치기"], "to": "x3"}, {"i": 28, "c": "전시회", "q": "마감 뒤 한 사람만 고치게 하려면?", "a": "그 기획서에서 [이 사람만 수정 열기] · 1시간 · 하루 · 3일", "k": ["수정 열기", "한 사람"], "to": "x3"}, {"i": 29, "c": "전시회", "q": "신청 안 한 작품을 넣으려면?", "a": "③ 출품 정리의 [+ 기획서 직접 추가]", "k": ["직접 추가", "빠진 작품"], "to": "x3add"}, {"i": 30, "c": "상주 시간표", "q": "상주 시간표는 어떻게 시작해요?", "a": "④ 상주 시간표 → [전시 상주 시간표 만들기] → 처음 설정 4단계", "k": ["상주", "시작", "만들기", "상주 시간표", "근무"], "to": "x4"}, {"i": 31, "c": "상주 시간표", "q": "상주 링크는 어떻게 보내요?", "a": "① 시간 받기의 [상주 글 복사] → 단톡방", "k": ["상주 링크", "공지", "상주 신청"], "to": "x4link"}, {"i": 32, "c": "상주 시간표", "q": "최소 몇 시간 칠하게 하려면?", "a": "[상주 설정 수정] → 한 사람 최소 시간 · 기본 4시간 · 제한 없음도 가능", "k": ["최소", "4시간", "제한", "최소 시간", "몇 시간"], "to": "sjedit"}, {"i": 33, "c": "상주 시간표", "q": "시간은 어떻게 나눠요?", "a": "② 배분 · 공개 → [균등하게 나누기] → [저장하고 부원들에게 공개하기]", "k": ["나누기", "배분", "공개", "균등", "자동"], "to": "sjtabs"}, {"i": 34, "c": "상주 시간표", "q": "특정 사람으로 바꾸려면?", "a": "결과 표에서 칸 누르기 → 그 시간에 되는 사람 중에서 체크", "k": ["바꾸기", "사람", "칸", "직접", "교체", "수정"], "to": "sjtt"}, {"i": 35, "c": "상주 시간표", "q": "잘못 낸 응답을 지우려면?", "a": "① 시간 받기의 [응답한 사람 ›] → 그 사람 삭제", "k": ["응답", "삭제", "지우기"], "to": "sjtabs"}, {"i": 36, "c": "상주 시간표", "q": "시간표 디자인을 바꾸려면?", "a": "[상주 설정 수정] → [디자인] · 포스터에 맞추기", "k": ["디자인", "색", "포스터"], "to": "sjedit"}, {"i": 37, "c": "전시 안내서", "q": "전시 안내서는 뭐예요?", "a": "⑤ 전시 안내서: 초대장 · 입구 QR 안내 화면 · 리플렛 · 소개 → 전시회장 구성 → 작품 배치 → 안내 화면 · 리플렛 → 초대장 · PC 권장", "k": ["안내서", "초대장", "리플렛", "QR", "안내 화면"], "to": "x5"}, {"i": 38, "c": "설정 · 기타", "q": "동아리 비밀번호를 바꾸려면?", "a": "[설정] → 동아리 비밀번호 바꾸기", "k": ["비밀번호", "바꾸기", "비번", "암호"], "to": "pw"}, {"i": 39, "c": "설정 · 기타", "q": "휴대폰에 앱처럼 깔려면?", "a": "[설정] → 홈 화면에 추가하기 안내대로", "k": ["홈 화면", "앱", "설치", "바탕화면", "다운"], "to": "home"}, {"i": 40, "c": "설정 · 기타", "q": "새로고침 · 뒤로는 어떻게 해요?", "a": "오른쪽 아래 알약 ⟳ · ← · 화면을 아래로 당기기 · 왼쪽 끝에서 오른쪽으로 밀기", "k": ["새로고침", "뒤로", "알약", "멈춤", "안 돼요", "오류", "먹통"], "to": "fab"}, {"i": 41, "c": "설정 · 기타", "q": "부원 눈에 보이는 화면을 연습하려면?", "a": "[설정] → 학습회 신청 미리보기 · 전시회 신청 미리보기", "k": ["미리보기", "부원 화면", "연습", "체험", "참가자 화면"], "to": "pv"}];
+const FAQ = [{"i": 0, "c": "학습회 만들기", "q": "새 학습회는 어떻게 만들어요?", "a": "[+ 새 학습회] → 기본 정보 → 일정 → 신청 기간, 3단계 → [만들고 신청 링크 받기]", "k": ["만들기", "새 학습회", "추가", "열기", "새로"], "to": "new"}, {"i": 1, "c": "학습회 만들기", "q": "날짜 · 시간은 어떻게 적어요?", "a": "날짜는 1224처럼 숫자만 · 시작 6 = 오후 6시 · 오전은 \"오전 10\" · 소요는 2 · 1.5 · 90분", "k": ["날짜", "시간", "오전", "오후", "소요"], "to": "mk"}, {"i": 2, "c": "학습회 만들기", "q": "같은 수업을 여러 번 열려면?", "a": "[+ 회차 추가] · 한 회차를 며칠에 나눠 들으면 [+ 날짜 추가]", "k": ["회차", "여러 번", "나눠"], "to": "mk"}, {"i": 3, "c": "학습회 만들기", "q": "만든 학습회를 고치려면?", "a": "제목 아래 [✎ 학습회 수정] · 제목 · 회차 · 정원 · 유의사항 · 신청 기간 · 신청 글", "k": ["수정", "고치기", "바꾸기", "정원"], "to": "edit"}, {"i": 4, "c": "학습회 만들기", "q": "신청을 정해진 시간에 열고 닫으려면?", "a": "[학습회 수정] → 신청 열기 · 마감 예약 · 비우면 바로 열리고 직접 마감할 때까지 열림", "k": ["예약", "마감", "열기", "신청 기간"], "to": "edit"}, {"i": 5, "c": "학습회 만들기", "q": "보조 진행자는 어떻게 넣어요?", "a": "새 학습회 3단계의 [+ 보조 추가] · 만든 뒤엔 ③ 진행자 기록의 [보조 진행자 추가]", "k": ["보조", "진행자"], "to": "log"}, {"i": 6, "c": "신청 · 출석", "q": "신청 링크는 어떻게 보내요?", "a": "① 신청의 [신청 글 복사] → 단톡방에 붙여 넣기 · 글 안에 신청 링크가 있어요", "k": ["링크", "신청 글", "공지", "단톡방"], "to": "copy"}, {"i": 7, "c": "신청 · 출석", "q": "신청 마감은 어떻게 해요?", "a": "① 신청의 [마감하기] · 다시 열기도 가능", "k": ["마감", "닫기"], "to": "close"}, {"i": 8, "c": "신청 · 출석", "q": "대기자는 어떻게 돼요?", "a": "정원이 차면 대기 ○번 · 확정자가 취소되면 신청 순서대로 자동 확정 · ① 신청의 [신청 명단]에서 봐요", "k": ["대기", "대기자", "자동 확정", "순서", "대기번호"], "to": "list"}, {"i": 9, "c": "신청 · 출석", "q": "신청을 취소하려면?", "a": "취소는 진행자만: [신청 명단]에서 그 사람 [취소] · 참가자는 학술부장님께 연락", "k": ["취소", "빼기", "지우기", "환불", "못 와요", "불참"], "to": "list"}, {"i": 10, "c": "신청 · 출석", "q": "확정 문자는 어떻게 보내요?", "a": "[신청 명단] → [확정 안내 문구 복사] · [확정자 전화번호 복사]", "k": ["확정", "문자", "전화번호", "연락", "카톡"], "to": "list"}, {"i": 11, "c": "신청 · 출석", "q": "출석은 어떻게 체크해요?", "a": "② 출석 · 만족도의 [출석 체크] → 이름 누르기 (다시 누르면 취소) · 날짜가 여러 개면 날짜마다 · 학습회 날 시작 20분 전부터 열려요", "k": ["출석", "체크", "출석부", "출첵", "참석"], "to": "att"}, {"i": 12, "c": "신청 · 출석", "q": "신청 안 하고 온 사람은?", "a": "출석부 맨 아래 이름 · 학번 → [추가] · 바로 출석", "k": ["현장", "추가", "신청 안 함", "현장 참가", "명단 추가"], "to": "attadd"}, {"i": 13, "c": "신청 · 출석", "q": "참가자는 내 신청을 어디서 봐요?", "a": "신청 화면의 [내 신청 확인] · 학번 + 전화번호 뒤 4자리", "k": ["내 신청", "확인", "확정 여부"], "to": "pv"}, {"i": 14, "c": "만족도 · 기록", "q": "만족도 조사 QR은 어디서 띄워요?", "a": "② 출석 · 만족도의 QR 누르기 · 목록 카드의 [만족도 조사 QR 띄우기]", "k": ["QR", "만족도", "띄우기", "평가", "설문"], "to": "qr"}, {"i": 15, "c": "만족도 · 기록", "q": "만족도 조사 질문을 바꾸려면?", "a": "② 출석 · 만족도의 [문항 수정]", "k": ["문항", "질문", "설문"], "to": "rvedit"}, {"i": 16, "c": "만족도 · 기록", "q": "만족도 결과는 어디서 봐요?", "a": "② 위 평균 별점 누르기 → 문항별 점수 · 난이도 · 의견", "k": ["결과", "별점", "점수", "의견", "평균", "후기"], "to": "score"}, {"i": 17, "c": "만족도 · 기록", "q": "만족도 높은 학습회를 보려면?", "a": "목록의 [만족도 추천순] · 모든 학기를 점수 순으로", "k": ["추천", "순위", "인기"], "to": "sort"}, {"i": 18, "c": "만족도 · 기록", "q": "진행자 기록은 누가 써요?", "a": "③ 진행자 기록: 대표는 [기록 남기기] · 보조는 각자 · 마지막에 본인 PIN으로 잠금", "k": ["기록", "진행자", "PIN", "잠금", "회고"], "to": "log"}, {"i": 19, "c": "만족도 · 기록", "q": "작업 설명서는 뭐예요?", "a": "④ 작업 설명서: 다음 진행자를 위한 준비물 · 만드는 방법 · 안전 팁 · 한 화면씩 → [설명서 저장하기]", "k": ["설명서", "준비물", "만드는 방법"], "to": "guide"}, {"i": 20, "c": "만족도 · 기록", "q": "부원이 지난 설명서를 보려면?", "a": "[설정] → 설명서 열람 링크 [링크 복사] · 비밀번호 없이 봐요", "k": ["설명서", "열람", "부원", "자료", "지난"], "to": "lib"}, {"i": 21, "c": "전시회", "q": "새 전시회는 어떻게 만들어요?", "a": "[전시회] → [새 전시회 만들기] · 이름 → 출품 신청 → 전시 일정 → 안내 문구 → 포스터 → 최종 확인", "k": ["전시회", "만들기", "추가"], "to": "exnew"}, {"i": 22, "c": "전시회", "q": "전시 일정은 어디서 정해요?", "a": "[✎ 전시회 수정] 한 곳 · 상주 시간표 · 전시 안내서 · 초대장이 가져다 써요", "k": ["일정", "날짜", "기간", "장소", "전시 기간"], "to": "exedit"}, {"i": 23, "c": "전시회", "q": "출품 신청 링크는 어떻게 보내요?", "a": "① 출품 받기의 [출품 글 복사] · 링크만은 [링크만 복사]", "k": ["출품", "링크", "신청", "출품 신청", "작품 신청"], "to": "x1"}, {"i": 24, "c": "전시회", "q": "출품 마감은 어떻게 해요?", "a": "① 출품 받기의 [마감하기] · 마감 예약은 [전시회 수정]", "k": ["출품 마감", "닫기"], "to": "x1close"}, {"i": 25, "c": "전시회", "q": "전시 단톡방은 어떻게 만들어요?", "a": "② 단톡방 만들기: 카카오톡 팀 채팅 → [이름 목록 복사] → 한 명씩 초대 · 초대한 사람 체크", "k": ["단톡방", "초대", "팀 채팅"], "to": "x2"}, {"i": 26, "c": "전시회", "q": "기획서를 인쇄하거나 Word로 받으려면?", "a": "③ 출품 정리: 펼쳐서 [기획서 인쇄] · [Word로 받기] · 한꺼번에는 [전체 인쇄] · [전체 Word]", "k": ["인쇄", "워드", "기획서", "프린트", "출력", "다운로드"], "to": "x3"}, {"i": 27, "c": "전시회", "q": "나눠 낸 단체작품을 합치려면?", "a": "대표 장을 펼치고 [다른 기획서와 합치기]", "k": ["단체", "합치기"], "to": "x3"}, {"i": 28, "c": "전시회", "q": "마감 뒤 한 사람만 고치게 하려면?", "a": "그 기획서에서 [이 사람만 수정 열기] · 1시간 · 하루 · 3일", "k": ["수정 열기", "한 사람"], "to": "x3"}, {"i": 29, "c": "전시회", "q": "신청 안 한 작품을 넣으려면?", "a": "③ 출품 정리의 [+ 기획서 직접 추가]", "k": ["직접 추가", "빠진 작품"], "to": "x3add"}, {"i": 30, "c": "상주 시간표", "q": "상주 시간표는 어떻게 시작해요?", "a": "⑤ 상주 시간표 → [전시 상주 시간표 만들기] → 처음 설정 4단계", "k": ["상주", "시작", "만들기", "상주 시간표", "근무"], "to": "x4"}, {"i": 31, "c": "상주 시간표", "q": "상주 링크는 어떻게 보내요?", "a": "① 시간 받기의 [상주 글 복사] → 단톡방", "k": ["상주 링크", "공지", "상주 신청"], "to": "x4link"}, {"i": 32, "c": "상주 시간표", "q": "최소 몇 시간 칠하게 하려면?", "a": "[상주 설정 수정] → 한 사람 최소 시간 · 기본 4시간 · 제한 없음도 가능", "k": ["최소", "4시간", "제한", "최소 시간", "몇 시간"], "to": "sjedit"}, {"i": 33, "c": "상주 시간표", "q": "시간은 어떻게 나눠요?", "a": "② 배분 · 공개 → [균등하게 나누기] → [저장하고 부원들에게 공개하기]", "k": ["나누기", "배분", "공개", "균등", "자동"], "to": "sjtabs"}, {"i": 34, "c": "상주 시간표", "q": "특정 사람으로 바꾸려면?", "a": "결과 표에서 칸 누르기 → 그 시간에 되는 사람 중에서 체크", "k": ["바꾸기", "사람", "칸", "직접", "교체", "수정"], "to": "sjtt"}, {"i": 35, "c": "상주 시간표", "q": "잘못 낸 응답을 지우려면?", "a": "① 시간 받기의 [응답한 사람 ›] → 그 사람 삭제", "k": ["응답", "삭제", "지우기"], "to": "sjtabs"}, {"i": 36, "c": "상주 시간표", "q": "시간표 디자인을 바꾸려면?", "a": "[상주 설정 수정] → [디자인] · 포스터에 맞추기", "k": ["디자인", "색", "포스터"], "to": "sjedit"}, {"i": 37, "c": "전시 안내서", "q": "전시 안내서는 뭐예요?", "a": "⑥ 전시 안내서: 초대장 · 입구 QR 안내 화면 · 리플렛 · 소개 → 안내 화면 · 리플렛 → 초대장 · 작품 자리는 ④ 작품 배치에서", "k": ["안내서", "초대장", "리플렛", "QR", "안내 화면"], "to": "x5"}, {"i": 38, "c": "설정 · 기타", "q": "동아리 비밀번호를 바꾸려면?", "a": "[설정] → 동아리 비밀번호 바꾸기", "k": ["비밀번호", "바꾸기", "비번", "암호"], "to": "pw"}, {"i": 39, "c": "설정 · 기타", "q": "휴대폰에 앱처럼 깔려면?", "a": "[설정] → 홈 화면에 추가하기 안내대로", "k": ["홈 화면", "앱", "설치", "바탕화면", "다운"], "to": "home"}, {"i": 40, "c": "설정 · 기타", "q": "새로고침 · 뒤로는 어떻게 해요?", "a": "오른쪽 아래 알약 ⟳ · ← · 화면을 아래로 당기기 · 왼쪽 끝에서 오른쪽으로 밀기", "k": ["새로고침", "뒤로", "알약", "멈춤", "안 돼요", "오류", "먹통"], "to": "fab"}, {"i": 41, "c": "설정 · 기타", "q": "부원 눈에 보이는 화면을 연습하려면?", "a": "[설정] → 학습회 신청 미리보기 · 전시회 신청 미리보기", "k": ["미리보기", "부원 화면", "연습", "체험", "참가자 화면"], "to": "pv"}, {"i": 42, "c": "전시회", "q": "작품 자리는 어떻게 정해요?", "a": "④ 작품 배치: [✎ 전시대 · 벽 그리기]로 자리 만들기 → [작품 배치하기] → 자리 없는 작품의 [자리 정하기] · 벽 한 곳에 여러 점", "k": ["배치", "자리", "전시대", "벽", "걸기", "지도", "위치"], "to": "x4p"}];
 const FAQ_CHIPS = {
   list: [0, 17, 14, 39], create: [1, 2, 5, 4], session: [6, 7, 8, 10],
   'session-rv': [11, 12, 14, 16], 'session-log': [18, 5, 19, 20], 'session-guide': [19, 20, 18, 16],
   att: [11, 12, 10, 8], exhlist: [21, 22, 23, 30], exh: [23, 26, 29, 30], exhcreate: [22, 24, 21, 30],
-  sangju: [32, 33, 34, 35], sangjuwiz: [32, 22, 33, 36], annae: [37, 22, 26, 40], set: [38, 39, 41, 20] };
+  sangju: [32, 33, 34, 35], sangjuwiz: [32, 22, 33, 36], annae: [37, 22, 26, 40], place: [42, 37, 22, 40], set: [38, 39, 41, 20] };
 const OA = { k: null, back: null };
 function onbHelp(){ return onbAsk(); }
 function onbTour(k){ k = k || onbKey() || 'list'; onbMark(k); return onbRun(onbScreenStops(k), { finish: '확인' }); }
@@ -3637,7 +3647,7 @@ const oaExh = n => async () => {
   if (n){ EXA.stepSel = { id: EXA.id, n }; renderExhAdmin(); }
 };
 const oaSj = async () => {
-  if (S.view === 'sangju') return; await oaExh(4)();
+  if (S.view === 'sangju') return; await oaExh(5)();
   const b = onbFind('#v-exh [data-xa="sangju"]'); if (b){ b.click(); await onbWait(900); }
 };
 const OA_CARD = '#v-exh .xs-steps.solo .xs-card';
@@ -3668,9 +3678,10 @@ const OA_TO = {
   x2: [oaExh(2), ['#v-exh [data-xa="inv-copy"]', OA_CARD]],
   x3: [oaExh(3), OA_CARD],
   x3add: [oaExh(3), ['#v-exh [data-xa="aadd"]', OA_CARD]],
-  x4: [oaExh(4), ['#v-exh [data-xa="sangju"]', OA_CARD]],
-  x4link: [oaExh(4), ['#v-exh [data-xa="sj-link"]', OA_CARD]],
-  x5: [oaExh(5), ['#v-exh [data-xa="annae"]', OA_CARD]],
+  x4: [oaExh(5), ['#v-exh [data-xa="sangju"]', OA_CARD]],
+  x4link: [oaExh(5), ['#v-exh [data-xa="sj-link"]', OA_CARD]],
+  x5: [oaExh(6), ['#v-exh [data-xa="annae"]', OA_CARD]],
+  x4p: [oaExh(4), ['#v-exh [data-xa="place"]', OA_CARD]],
   sjedit: [oaSj, ['.xedit', '.tabs.hsteps', '#v-exh [data-xa="sangju"]']],
   sjtabs: [oaSj, ['.tabs.hsteps', '#v-exh [data-xa="sangju"]']],
   sjtt: [oaSj, ['.bigtt', '.tabs.hsteps', '#v-exh [data-xa="sangju"]']],
@@ -3683,7 +3694,7 @@ async function oaGo(f){
   onbRun([e ? { el, t: esc(f.q), b: esc(f.a) } : { modal: true, icon: 'hand', t: esc(f.q), b: esc(f.a), btn: '확인' }], { finish: '확인' });
 }
 
-const ONB_FIRST = ['att', 'create', 'exhcreate', 'sangju', 'sangjuwiz', 'annae', 'set'];
+const ONB_FIRST = ['att', 'create', 'exhcreate', 'sangju', 'sangjuwiz', 'annae', 'place', 'set'];
 let onbT = null;
 function onbWatch(){
   if (ONB.on || TUT || store('l', 'dg_onb') !== ONB_VER) return;
@@ -3724,10 +3735,10 @@ function hstepHTML(items, sel, attr){
 let mobWas = null;
 window.addEventListener('resize', () => { const m = MOB(); if (mobWas === null){ mobWas = m; return; } if (m === mobWas) return; mobWas = m;
   if (S.view === 'session' && cur()) renderSession(); else if (S.view === 'exh' && EXA.id && EXA.D) renderExhAdmin(); });
-function exhPeopleList(list){
-  const m = {};
+function exhPeopleList(list, grp){
+  const m = {}, G = new Set(grp || []);   // 61판: 단체작품은 대표만 (공동 작품자는 자기 작품이 따로 있을 때만 명단에)
   const add = (p, w) => { const sn = String(p.sn || ''); if (!sn) return; const x = m[sn] || (m[sn] = { sn, name: p.name || '', gen: p.gen || '', works: [] }); if (w && !x.works.includes(w)) x.works.push(w); };
-  (list || []).forEach(r => { add(r, r.work); (r.co || []).forEach(p => add(p, r.work)); });
+  (list || []).forEach(r => { add(r, r.work); if (!G.has(r.id)) (r.co || []).forEach(p => add(p, r.work)); });
   const g = x => { const n = Number(String(x.gen).replace(/\D/g, '')); return n > 0 ? n : 999; };
   return Object.values(m).sort((a, b) => (g(a) - g(b)) || String(a.name).localeCompare(String(b.name), 'ko'));
 }
@@ -3743,13 +3754,13 @@ async function exhStepsLoad(){
 }
 async function exhStepsSave(patch){
   const id = EXA.id, st = EXA.steps; if (!id || !st) return;
-  if (patch.c) st.c = Object.assign({}, st.c, patch.c); if ('chat' in patch) st.chat = !!patch.chat; if (patch.inv) st.inv = patch.inv.slice();
+  if (patch.c) st.c = Object.assign({}, st.c, patch.c); if ('chat' in patch) st.chat = !!patch.chat; if (patch.inv) st.inv = patch.inv.slice(); if (patch.grp) st.grp = patch.grp.slice();
   if (EXA.stepsLocal){ try { localStorage.setItem('dg_xs_' + id, JSON.stringify(st)); } catch(e){} return; }
   try { await api('exhStepSet', S.pw, id, patch); } catch(e){ EXA.msg = '체크를 저장하지 못했어요: ' + e.message; EXA.msgCls = 'err'; renderExhAdmin(); }
 }
 function exhStepModel(D2){
   const ex = D2.ex, list = D2.list || [], st = EXA.steps || { chat: false, inv: [], c: {} }, c = st.c || {};
-  const ppl = exhPeopleList(list), inv = new Set(st.inv || []), invN = ppl.filter(p => inv.has(p.sn)).length;
+  const ppl = exhPeopleList(list, st.grp), inv = new Set(st.inv || []), invN = ppl.filter(p => inv.has(p.sn)).length;
   const open = exhOpenNow(ex, Date.now());
   const seen = {}; let dup = 0; list.forEach(r => { const k = exhNormT(r.work); if (!k) return; if (seen[k]) dup++; seen[k] = 1; });
   const S5 = [
@@ -3764,10 +3775,12 @@ function exhStepModel(D2){
     { n: 3, t: '출품 정리', todo: [
       { t: '들어온 기획서 확인', ok: !!c.p_ok, k: 'p_ok' },
       { t: dup ? `나눠 낸 단체작품 합치기 · 같은 제목 ${dup}장 남음` : '나눠 낸 단체작품 합치기', ok: list.length > 0 && !dup }] },
-    { n: 4, t: '상주 시간표', todo: [
+    { n: 4, t: '작품 배치', todo: [
+      { t: '전시대 · 벽 그리기', ok: !!c.g_map, k: 'g_map' }, { t: '작품 자리 다 정하기', ok: !!c.p_place, k: 'p_place' }] },
+    { n: 5, t: '상주 시간표', todo: [
       { t: '상주 가능 시간 받기', ok: !!c.s_open, k: 's_open' }, { t: '배분하기', ok: !!c.s_dist, k: 's_dist' }, { t: '시간표 공개', ok: !!c.s_pub, k: 's_pub' }] },
-    { n: 5, t: '전시 안내서', todo: [
-      { t: '전시회장 구성 · 작품 자리', ok: !!c.g_map, k: 'g_map' }, { t: '초대장 열기', ok: !!c.g_inv, k: 'g_inv' },
+    { n: 6, t: '전시 안내서', todo: [
+      { t: '초대장 열기', ok: !!c.g_inv, k: 'g_inv' },
       { t: '안내 화면 열기 · 입구 QR', ok: !!c.g_tour, k: 'g_tour' }, { t: '리플렛 인쇄', ok: !!c.g_print, k: 'g_print' }] }];
   let cur = 0; S5.forEach((x, i) => { x.done = x.todo.every(y => y.ok); if (!x.done && !cur) cur = x.n; });
   S5.forEach(x => { x.state = x.done ? 'done' : x.n === cur ? 'now' : 'next'; });
@@ -3785,7 +3798,7 @@ function exhChatHTML(M){
     <div class="xs-invbar"><span>초대 <b>${M.invN}</b> / ${M.ppl.length}명</span><span class="xs-prog"><i style="width:${pct}%"></i></span>
       <div class="seg" role="radiogroup" aria-label="보기"><button type="button" role="radio" data-xa="inv-f" data-f="all" aria-checked="${f !== 'left'}">전체 ${M.ppl.length}</button><button type="button" role="radio" data-xa="inv-f" data-f="left" aria-checked="${f === 'left'}">아직 ${M.ppl.length - M.invN}</button></div>
       ${M.ppl.length ? `<button type="button" class="btn sm ghost" data-xa="inv-all">${M.invN === M.ppl.length ? '모두 해제' : '모두 체크'}</button>` : ''}<button type="button" class="btn primary sm" data-xa="inv-copy">이름 목록 복사</button><span class="msg ok" id="inv-msg" role="status"></span></div>
-    <p class="hint" style="margin:0">출품 기획서의 신청자와 공동 작품자를 학번으로 한 번씩만 모았어요 · 기수 순</p>
+    <p class="hint" style="margin:0">출품 기획서의 신청자와 공동 작품자를 학번으로 한 번씩만 모았어요 · 단체작품은 대표만 · 기수 순</p>
     ${L.length ? `<div class="xs-ppl">${L.map(p => { const on = M.inv.has(p.sn); return `<label class="xs-pp${on ? ' on' : ''}"><input type="checkbox" data-xinv="${esc(p.sn)}" ${on ? 'checked' : ''}><span class="g">${esc(genText(p.gen))}</span><b>${esc(p.name)}</b><span class="w">${esc(p.works.slice(0, 2).join(' · '))}${p.works.length > 2 ? ` 외 ${p.works.length - 2}점` : ''}</span><span class="s">${on ? '초대함' : '아직'}</span></label>`; }).join('')}</div>`
       : `<div class="empty">${M.ppl.length ? '모두 초대했어요.' : '아직 들어온 출품이 없어요.'}</div>`}
     ${EXA.stepsLocal ? '<p class="hint" style="margin:0">지금은 이 기기에만 저장돼요. 앱스 스크립트의 Annae를 새 판으로 올리면 임원진 모두 같이 봐요.</p>' : ''}`;
@@ -3809,14 +3822,16 @@ function renderExhDetail(){
       <p class="hint" style="margin:0">기획서를 누르면 펼쳐져요. 나눠 낸 단체작품은 대표 장을 펼쳐 [다른 기획서와 합치기], 마감 뒤 수정할 사람은 [이 사람만 수정 열기].</p>
       ${list.length > 1 ? `<div class="seg exh-sort" role="radiogroup" aria-label="기획서 순서">${[['at', '신청순'], ['gen', '기수순'], ['size', '크기순']].map(([k, t]) => `<button type="button" role="radio" data-xa="xsort" data-k="${k}" aria-checked="${(EXA.xsort || 'at') === k}">${t}</button>`).join('')}</div>` : ''}
       <div class="exh-list">${list.length ? list.map(r => exhItemHTML(r, exhNo(D2.list, r))).join('') : '<div class="empty">출품 신청 없음</div>'}</div>`;
-    if (n === 4) return `<p class="hint" style="margin:0">부원들에게 상주할 수 있는 시간을 받아 한 타임에 몇 명씩 고르게 나누고, 시간표를 공개해요. 포스터에 맞춘 디자인도 여기서 정해요. 끝낸 일은 위 체크칸에 체크해 주세요.</p>
+    if (n === 4) return `<p class="hint" style="margin:0">전시회장 지도에 전시대 · 테이블 · 벽 걸이 자리를 그리고, 작품마다 놓을 자리를 정해요. 벽 한 곳에 여러 점 걸 수 있어요. 정한 순서가 안내 화면 · 리플렛 순서가 돼요.</p>
+      <div class="actions"><button type="button" class="btn primary sm" data-xa="place">작품 배치하기</button><button type="button" class="btn sm ghost" data-xa="place-map">✎ 전시대 · 벽 그리기</button></div>`;
+    if (n === 5) return `<p class="hint" style="margin:0">부원들에게 상주할 수 있는 시간을 받아 한 타임에 몇 명씩 고르게 나누고, 시간표를 공개해요. 포스터에 맞춘 디자인도 여기서 정해요. 끝낸 일은 위 체크칸에 체크해 주세요.</p>
       <div class="actions"><button type="button" class="btn primary sm" data-xa="sangju">전시 상주 시간표 만들기</button><button type="button" class="btn sm ghost" data-xa="sj-link">상주 링크 복사</button><span class="msg ok" id="ex-sj-msg" role="status"></span></div>`;
-    return `<p class="hint" style="margin:0">초대장 · 입구 QR 안내 화면 · 인쇄용 리플렛을 한 번에 만들어요. 출품 기획서 내용이 알아서 들어가고, 디자인은 포스터를 따라가요. 끝낸 일은 위 체크칸에 체크해 주세요.</p>
+    return `<p class="hint" style="margin:0">초대장 · 입구 QR 안내 화면 · 인쇄용 리플렛을 한 번에 만들어요. 출품 기획서 내용과 ④ 작품 배치가 알아서 들어가고, 디자인은 포스터를 따라가요. 끝낸 일은 위 체크칸에 체크해 주세요.</p>
       <div class="actions"><button type="button" class="btn primary sm" data-xa="annae">전시 안내서 만들기</button><span class="hint">PC 권장</span><button type="button" class="btn sm ghost" data-xa="ga-link">안내 화면 링크 복사</button><span class="msg ok" id="ex-ga-msg" role="status"></span></div>`;
   };
   const stTxt = { done: '끝났어요', now: '지금 할 차례', next: '다음' };
   const step = (x, i, solo) => { const o = solo || isOpen(x); return `<section class="xs-step ${x.state}${solo ? ' solo' : ''}" aria-labelledby="xs-h${x.n}">
-    <div class="xs-rail" aria-hidden="true"><span class="xs-c">${x.done ? '✓' : x.n}</span>${i < 4 ? '<span class="xs-line"></span>' : ''}</div>
+    <div class="xs-rail" aria-hidden="true"><span class="xs-c">${x.done ? '✓' : x.n}</span>${i < M.S5.length - 1 ? '<span class="xs-line"></span>' : ''}</div>
     <div class="xs-card">
       <div class="xs-head"><span class="xs-k">${x.n}단계</span><h2 id="xs-h${x.n}">${esc(x.t)}</h2><span class="chip ${x.state === 'now' ? 'done' : 'todo'}">${stTxt[x.state]}</span><span class="spacer"></span>
         ${solo ? '' : `<button type="button" class="btn sm ${x.state === 'now' && !o ? 'primary' : 'ghost'}" data-xa="step" data-n="${x.n}" aria-expanded="${o}">${o ? '접기 ▴' : '열기 ▾'}</button>`}</div>
@@ -3909,7 +3924,9 @@ function exhSorted(L){
 const exhNo = (L, r) => (L || []).slice().sort((x, y) => String(x.at).localeCompare(String(y.at))).indexOf(r) + 1;
 function exhItemHTML(r, no){
   const open = !!EXA.open[r.id]; const armed = EXA.armed === r.id;
-  return `<article class="exh-item${open ? ' open' : ''}">
+  const grp = ((EXA.steps || {}).grp || []).includes(r.id);
+  return `<article class="exh-item${open ? ' open' : ''}${grp ? ' grp' : ''}">
+    <label class="exh-grp"><input type="checkbox" data-xgrp="${esc(r.id)}" ${grp ? 'checked' : ''}>단체작품</label>
     <button type="button" class="exh-ih" data-xa="toggle" data-id="${esc(r.id)}" aria-expanded="${open}">
       <span class="exh-no num">${no}</span>
       <span class="grow"><b>${esc(r.work)}</b><span class="c-meta"><span>${esc(r.name)}${(r.co || []).length ? ` 외 ${r.co.length}명` : ''}</span><span class="num">${esc(exhIsAlum(r.sn) ? '동문' : r.sn)}</span><span>${esc(r.gen)}기</span><span>작품(오브제) ${(r.objs || []).length}개</span><span class="hint">${esc(r.upd && r.upd !== r.at ? r.upd + ' 수정' : r.at + ' 신청')}</span></span></span>
@@ -3949,6 +3966,7 @@ exA.addEventListener('click', async e => {
   if (a === 'open-ex'){ openExhDetail(id); return; }
   if (a === 'back'){ openExhAdmin(); return; }
   if (a === 'sangju'){ openSangjuAdmin(); return; }
+  if (a === 'place' || a === 'place-map'){ if (TUT){ EXA.msg = '작품 배치는 튜토리얼에서 열리지 않아요. 실제 전시회에서 열어 주세요.'; EXA.msgCls = 'err'; renderExhAdmin(); return; } openAnnaeAdmin(a === 'place' ? 'works' : 'map'); return; }
   if (a === 'annae'){ if (TUT){ EXA.msg = '전시 안내서는 튜토리얼에서 열리지 않아요. 실제 전시회에서 열어 주세요.'; EXA.msgCls = 'err'; renderExhAdmin(); return; } openAnnaeAdmin(); return; }
   if (a === 'ga-link'){ const ok = await copyOut(tourLink(EXA.id)); const m = $('#ex-ga-msg'); if (m) m.textContent = ok ? '안내 화면 링크 복사 완료' : tourLink(EXA.id); return; }
   if (a === 'sj-link'){ const ok = await copyOut(SITE + 'sangju/?s=' + encodeURIComponent(EXA.id)); const m = $('#ex-sj-msg'); if (m) m.textContent = ok ? '상주 링크 복사 완료' : SITE + 'sangju/?s=' + EXA.id; return; }
@@ -4031,6 +4049,12 @@ exA.addEventListener('change', e => {   // 50판: 단톡방 초대 체크
   const st = EXA.steps || (EXA.steps = { id: EXA.id, chat: false, inv: [], c: {} }), set = new Set(st.inv || []);
   if (t.checked) set.add(t.dataset.xinv); else set.delete(t.dataset.xinv);
   exhStepsSave({ inv: [...set] }); renderExhAdmin();
+});
+exA.addEventListener('change', e => {   // 61판: 단체작품 고르기 → 단톡방 초대는 대표만 · 안내서 리플렛은 이름 대신 '단체작품'
+  const t = e.target; if (!t.dataset || t.dataset.xgrp === undefined) return;
+  const st = EXA.steps || (EXA.steps = { id: EXA.id, chat: false, inv: [], c: {} }), set = new Set(st.grp || []);
+  if (t.checked) set.add(t.dataset.xgrp); else set.delete(t.dataset.xgrp);
+  exhStepsSave({ grp: [...set] }); renderExhAdmin();
 });
 exA.addEventListener('change', e => {   // 50판: 합칠 기획서 고르기
   const t = e.target; if (!t.dataset || t.dataset.xmerge === undefined || !EXA.merge) return;
