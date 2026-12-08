@@ -1,6 +1,6 @@
 /* =========================================================
    도각도각 · 전시 상주 시간표 (sangju.js) · 48판
-   - 부원: ?v=s&s=전시회ID 로 들어와 상주할 수 있는 시간을 칠해서 내고, 공개된 시간표를 봐요.
+   - 부원: sangju/?s=전시회ID (→ ?v=s&s=전시회ID) 로 들어와 상주할 수 있는 시간을 칠해서 내고, 공개된 시간표를 봐요.
    - 임원진: [전시회 관리] → 전시회 → [전시 상주 시간표]에서 날짜 · 응답 · 고르게 나누기 · 공개 · 디자인을 정해요.
    - 디자인: 기본(도각도각 원래 디자인) 또는 포스터에 맞추기(포스터에서 색 뽑기 · 제목 · 무늬 자르기).
    - 튜토리얼 중에는 연습용 사본(dgSangju.sandbox)에서 움직이고, 기기에 아무것도 저장하지 않아요.
@@ -49,7 +49,7 @@ async function call(fn, ...args){
 }
 const pubKey = () => 'dg_sj_pub_' + (LIVE ? '' : 'demo_') + X.exhId;
 const mineKey = () => 'dg_sj_mine_' + (LIVE ? '' : 'demo_') + X.exhId;
-const link = () => DG.SITE + '?v=s&s=' + encodeURIComponent(X.exhId);
+const link = () => DG.SITE + 'sangju/?s=' + encodeURIComponent(X.exhId);   // 60판: 카톡 미리보기용 sangju/ 페이지를 거쳐요
 async function loadPub(){ const d = await call('sjInfo', X.exhId); X.exhId = d.ex.id; S.pub = d; lsSet(pubKey(), d); applyTheme(d.theme); return d; }
 function refreshPubLater(){ loadPub().then(() => { if (X.mode === 'member' && (S.view === 'home' || S.view === 'table')) render(); }).catch(() => {}); }
 
