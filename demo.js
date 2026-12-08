@@ -400,6 +400,7 @@ function makeCore(store, env) {
     return getAll(pw);
   }
 
+  const STEPS = { edemo: { chat: false, inv: [], c: {}, sched: { days: [{ d: '2026-12-24', o: '11:00', c: '18:00' }, { d: '2026-12-25', o: '11:00', c: '18:00' }, { d: '2026-12-26', o: '11:00', c: '17:00' }], place: '건국대학교 제1학생회관 2층 대회의실' } } };   // 50판: 준비 순서 체크 { 전시회ID: { chat, inv: [학번], c: { 할 일 키: true } } }
   const PASS = {};   // 50판: 이 사람만 수정 열기 { 전시회ID: { 학번: 열어 둔 시각(ms) } }
   return {
     getApplyInfo, apply, myRegs, cancelMine, getPublicSession, submitReview, changePassword,
@@ -457,6 +458,13 @@ function makeCore(store, env) {
       else { e = exhFind_(id); const renamed = e.title !== title; Object.assign(e, v);
         if (renamed) exhRowsOf(e.id).forEach(x => store.update('exh', Object.assign({}, x, { exhTitle: title }))); }
       return exhDetail_(e.id); },
+    /* 50판: 준비 순서 체크 (단톡방 · 할 일) */
+    exhStepGet(pw, exhId) { auth(pw); exhFind_(exhId); return JSON.parse(JSON.stringify(Object.assign({ chat: false, inv: [], c: {}, sched: null }, STEPS[exhId] || {}))); },
+    exhStepSet(pw, exhId, patch) { auth(pw); exhFind_(exhId); const st = STEPS[exhId] = Object.assign({ chat: false, inv: [], c: {} }, STEPS[exhId] || {}); patch = patch || {};
+      if (patch.c && typeof patch.c === 'object') Object.keys(patch.c).forEach(k => { if (/^[a-z_]{1,12}$/.test(k)) st.c[k] = !!patch.c[k]; });
+      if ('chat' in patch) st.chat = !!patch.chat; if (Array.isArray(patch.inv)) st.inv = patch.inv.map(String).slice(0, 300);
+      if (patch.sched && typeof patch.sched === 'object') st.sched = { days: (patch.sched.days || []).filter(x => x && /^\d{4}-\d\d-\d\d$/.test(x.d)).map(x => ({ d: x.d, o: x.o || '11:00', c: x.c || '18:00' })).sort((a, b) => a.d < b.d ? -1 : 1), place: String(patch.sched.place || '') };
+      return st; },
     /* 50판: 이 사람만 수정 열기 · 임원진 기획서 직접 추가 (서버 Annae.gs와 같아요) */
     exhPassList(pw, exhId) { auth(pw); const m = PASS[exhId] || {}; const t = Date.now(); Object.keys(m).forEach(k => { if (!(m[k] > t)) delete m[k]; }); return { pass: Object.assign({}, m) }; },
     exhPassSet(pw, exhId, sn, hours) { auth(pw); exhFind_(exhId); const m = PASS[exhId] = PASS[exhId] || {}; sn = String(sn || '').replace(/\D/g, ''); if (!sn) fail('학번이 없어요.');

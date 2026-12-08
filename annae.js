@@ -103,7 +103,7 @@ const CLUB_INTRO = `건국대 중앙동아리 '목방(木房)'은
 const secId = () => 'g' + Math.random().toString(36).slice(2, 7);
 /* 49판: 글은 세 개로 고정이에요.
    - 회장 축사 · 동문 축사: 리플렛에만 (해마다 새로 적어요)
-   - 목방은 어떤 동아리인가요?: 늘 같은 글. 안내 화면 맨 끝과 리플렛에 들어가요 (고칠 필요 없어요) */
+   - 목방은 어떤 동아리인가요?: 늘 같은 글. 안내 화면 맨 끝과 리플렛에 들어가요 (수정할 필요 없어요) */
 const SEC_FIXED = [
   { id: 'pres', t: '회장 축사', tour: false, leaf: true, at: 'pre' },
   { id: 'club', t: '목방은 어떤 동아리인가요?', tour: true, leaf: true, at: 'post' },
@@ -291,7 +291,7 @@ const worksChanged = () => JSON.stringify(S.works) !== JSON.stringify(S.A.works 
 function mount(){
   host = document.getElementById('v-annae');
   if (!host.shadowRoot){
-    root = host.attachShadow({ mode: 'open' });
+    root = host.attachShadow({ mode: 'open' }); if (window.dgTypeWatch) window.dgTypeWatch(root);
     const st = document.createElement('style'); st.textContent = CSS; root.appendChild(st);
     const wrap = document.createElement('div');
     wrap.innerHTML = `<header class="top"><div class="in"><button class="mk" data-a="back" aria-label="전시회 화면으로"><img src="logo.png" alt=""></button><span class="ln"></span><span class="ttl">임원진 · 전시 안내서</span><button class="back" data-a="back">← 전시회로</button></div></header><div class="main" id="app"></div><div class="toast" id="toast" role="status"></div><div class="pvwrap" id="pvwrap" hidden></div><div class="lfwrap" id="lfwrap" hidden></div>`;
@@ -314,6 +314,7 @@ async function admin(exhId, ex, list, tab){
   if (cached){ setData(cached); render(); }
   else $('#app').innerHTML = `<p class="muted small" style="margin-top:40px">불러오는 중…</p>`;
   S.themeFor = null; loadTheme();
+  if (DG.sched) DG.sched(exhId).then(sc => { if (X.exhId !== exhId) return; S.sched = sc; S.schedFor = exhId; if (S.D && applySched()) render(); }).catch(() => {});
   try {
     const A = await call('gaAdmin', DG.S.pw, exhId);
     if (DG.cacheSet) DG.cacheSet(DG.PWK, ck, A);
@@ -322,10 +323,47 @@ async function admin(exhId, ex, list, tab){
     if (!cached) $('#app').innerHTML = `<div class="card" style="margin-top:30px"><h2>불러오지 못했어요</h2><p class="muted">${esc(/알 수 없는 요청/.test(e.message) ? '관람 안내는 앱스 스크립트에 Annae.gs를 넣고 [새 버전]으로 배포하면 열려요.' : e.message)}</p><button class="btn" data-a="back">← 전시회로</button></div>`;
   }
 }
+/* 59판: 전시 일정은 [전시회 수정] 한 곳에서 — 안내서 표지 일정 · 장소 · 초대장 날짜는 거기서 그대로 가져와요 */
+const WDK = '일월화수목금토';
+function schedKo(sc){
+  const kd = d => { const t = new Date(d + 'T00:00:00'); return { m: t.getMonth() + 1, d: t.getDate(), w: WDK[t.getDay()], t: t.getTime() }; };
+  const g = []; sc.days.forEach(x => { const k = kd(x.d), l = g[g.length - 1]; if (l && l.o === x.o && l.c === x.c && k.t - l.b.t === 86400000) l.b = k; else g.push({ a: k, b: k, o: x.o, c: x.c }); });
+  return g.map(x => `${x.a.m}월 ${x.a.d}일(${x.a.w})${x.b.t !== x.a.t ? ` – ${x.b.m !== x.a.m ? x.b.m + '월 ' : ''}${x.b.d}일(${x.b.w})` : ''} ${x.o} – ${x.c}`).join('\n');
+}
+function applySched(){
+  const sc = S.sched; if (!sc || !S.D || S.schedFor !== X.exhId) return false;
+  const days = sc.days.map(x => ({ d: x.d, o: x.o, c: x.c })), txt = schedKo(sc); let ch = false;
+  if (JSON.stringify(S.D.inv.days) !== JSON.stringify(days)){ S.D.inv.days = days; ch = true; }
+  if ((S.D.dates || '') !== txt){ S.D.dates = txt; ch = true; }
+  if (sc.place && S.D.place !== sc.place){ S.D.place = sc.place; ch = true; }
+  if (ch){ S.dirty = JSON.stringify(S.D) !== savedJSON(); S.schedCh = S.dirty; }
+  return ch;
+}
+/* 일정 수정은 이 화면 안에서 바로 (전시회 화면으로 넘어가지 않게) — 저장하면 전시회 일정 한 곳이 바뀌어요 */
+function schedEdHTML(){
+  const E = S.schedEd;
+  return `<div class="sched-ed">
+    ${E.days.map((x, i) => `<div class="sed-row"><input class="inp sed-d" data-sed="${i}" data-k="d" data-dt="date" inputmode="numeric" placeholder="예: 1224" value="${esc(x.d)}" aria-label="날짜">
+      <input class="inp tm" data-sed="${i}" data-k="o" data-dt="time" inputmode="numeric" placeholder="11:00" value="${esc(x.o)}" aria-label="여는 시각"><span class="muted">–</span>
+      <input class="inp tm" data-sed="${i}" data-k="c" data-dt="time" inputmode="numeric" placeholder="18:00" value="${esc(x.c)}" aria-label="닫는 시각">
+      <button class="btn ghost sm" data-a="sed-del" data-i="${i}" aria-label="이 날짜 빼기">×</button></div>`).join('')}
+    <div><button class="btn ghost sm" data-a="sed-add">+ 하루 더</button></div>
+    <div><label class="f" for="sed-place">장소</label><input class="inp" id="sed-place" maxlength="100" value="${esc(E.place || '')}"></div>
+    <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost sm" data-a="sed-cancel">취소</button><button class="btn primary sm" data-a="sed-save">저장</button></div>
+    <p class="muted small" style="margin:0">저장하면 전시회 일정이 바뀌어서 상주 시간표 · 초대장에도 같이 들어가요.</p></div>`;
+}
+function sedRead(){ const E = S.schedEd; if (!E) return; $$('[data-sed]').forEach(el => { const d = E.days[+el.dataset.sed]; if (d) d[el.dataset.k] = el.value.trim(); }); const pl = $('#sed-place'); if (pl) E.place = pl.value.trim(); }
+function schedRO(what){
+  const D = S.D;
+  if (S.schedEd) return schedEdHTML();
+  return `<div class="schedro"><div class="grow"><div class="muted small">${what}</div>${what === '초대장 날짜' ? D.inv.days.map(x => `${esc(dayLabel(x.d))} ${esc(x.o)} – ${esc(x.c)}`).join('<br>') : esc(D.dates).replace(/\n/g, '<br>') + (D.place ? `<br><span class="muted">${esc(D.place)}</span>` : '')}</div>
+    <button class="btn ghost sm" data-a="sched-edit">일정 수정</button></div><p class="muted small" style="margin:6px 0 0">전시 일정은 한 곳에만 저장돼요. 여기서 고쳐도 상주 시간표 · 초대장에 같이 들어가요.</p>`;
+}
 function setData(A){
-  S.staff = null; S.A = A; S.D = normalize(fromServer(A.guide, X.ex.title), S.works); S.dirty = false;
+  S.staff = null; S.A = A; S.schedCh = false; S.D = normalize(fromServer(A.guide, X.ex.title), S.works); S.dirty = false;
   const bk = lsGet(draftKey(), null);
   if (bk && bk.d && bk.t > ((A.guide && A.guide.at) || 0)){ S.D = normalize(fromServer(bk.d, X.ex.title), S.works); S.dirty = JSON.stringify(S.D) !== savedJSON(); S.restored = S.dirty; }
+  applySched();
   if (!S.dirty) lsSet(draftKey(), null);
 }
 async function loadTheme(){
@@ -341,7 +379,7 @@ function designCard(){
   const sw = poster ? ['bg', 'ink', 'muted', 'accent'].map(k => `<span class="swc" style="background:${esc(t[k] || '#888')}" title="${esc(t[k] || '')}"></span>`).join('') : '';
   return `<div class="row" style="align-items:flex-start"><div class="grow"><h3 style="margin:0 0 4px">디자인 · ${poster ? '전시 포스터에 맞춤' : '도각도각 기본'}</h3>
     <p class="muted small" style="margin:0">${poster ? `${sw ? `<span class="sws">${sw}</span> ` : ''}${esc(FONT_NAME[t.font] || FONT_NAME.plex)}${t.title ? ' · 포스터 제목 그림' : ''}${t.pattern ? ' · 배경 무늬' : ''}` : '아직 이 전시회의 포스터 디자인을 정하지 않아서 도각도각 기본 디자인으로 보여요.'}</p>
-    <p class="muted small" style="margin:6px 0 0">디자인은 전시회마다 따로 정해요. 상주 시간표 [디자인] 탭에서 포스터를 올리면 색 · 제목 · 무늬를 뽑아서, 상주 시간표와 관람 안내에 같이 써요.</p></div>
+    <p class="muted small" style="margin:6px 0 0">디자인은 전시회마다 따로 정해요. 상주 시간표 [상주 설정 수정] → [디자인]에서 포스터를 올리면 색 · 제목 · 무늬를 뽑아서, 상주 시간표와 관람 안내에 같이 써요.</p></div>
     ${DG.openSangju ? `<button class="btn ghost sm" data-a="design">${poster ? '디자인 바꾸기' : '포스터로 디자인 정하기'}</button>` : ''}</div>`;
 }
 function render(){ document.title = (X.ex.title || '전시회') + ' · 전시 안내서'; main(); }
@@ -349,26 +387,27 @@ function main(){
   const A = S.A, n = S.works.length;
   $('#app').innerHTML = `
   <div class="atop"><h1 style="margin:0">${esc(X.ex.title)}</h1><span class="sp"></span>
-    <button class="btn ghost sm" data-a="refresh">새로고침</button>
+    <button class="btn ghost sm" data-a="refresh" hidden>새로고침</button>
     <button class="btn ghost sm" data-a="preview">안내 화면 미리보기</button></div>
-  <div class="status" id="status"></div>
-  <div class="tabs">
-    <button data-t="intro">소개</button><button data-t="map">전시회장 구성</button><button data-t="works">작품 ${n}</button><button data-t="pub">안내 화면 · 리플렛</button><button data-t="inv">초대장</button>
+  <div id="pcnote"></div>
+  <div class="tabs hsteps">
+    ${[['intro', '소개'], ['map', '전시회장 구성'], ['works', '작품 배치'], ['pub', '안내 화면 · 리플렛'], ['inv', '초대장']].map(([k, t], i) => `<button data-t="${k}"><span class="c">${i + 1}</span><span class="hsl">${t}</span></button>`).join('')}
   </div>
-  <div id="tab"></div>`;
+  <div id="tab"></div>
+  <div id="savebar"></div>`;
   $$('.tabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === S.tab); b.onclick = () => { S.tab = b.dataset.t; S.pick = null; S.multi = false; if (DG.route) DG.route({ v: 'ga', id: X.exhId, tab: S.tab }); main(); }; });
   drawStatus(); drawTab();
 }
+/* 59판(리뉴얼): 위 상태 칩 대신 — 저장할 게 있을 때만 아래 저장 줄, 지도에 안 놓은 작품 수는 ② 단계 동그라미에, 폰에서는 PC 권장 한 줄 */
 function drawStatus(){
-  const el = $('#status'); if (!el || !S.A) return;
-  const pub = !!(S.A.guide && S.A.guide.published), unplaced = S.works.filter(w => !whereIs(S.D, w.id)).length;
-  const ipub = !!(S.A.guide && S.A.guide.inv && S.A.guide.inv.pub);
-  el.innerHTML = `<span class="chip ${pub ? 'on' : 'off'}">${pub ? '안내 화면 여는 중' : '안내 화면 닫힘'}</span><span class="chip ${ipub ? 'on' : 'off'}">${ipub ? '초대장 여는 중' : '초대장 닫힘'}</span>
-    ${S.dirty ? `<span class="chip warn">저장 안 한 내용 있음</span>` : (worksChanged() && S.A.guide ? `<span class="chip warn">출품 기획서가 바뀌었어요 · 저장하면 반영돼요</span>` : '')}
-    ${unplaced ? `<span class="chip">지도에 안 놓은 작품 ${unplaced}점</span>` : ''}
-    <span class="sp"></span>
-    ${S.restored && S.dirty ? `<button class="btn ghost sm" data-a="discard">저장 안 한 내용 버리기</button>` : ''}
-    <button class="btn ${S.dirty || (worksChanged() && S.A.guide) ? 'primary' : 'ghost'} sm" data-a="save">저장하기</button>`;
+  if (!S.A) return;
+  const wc = worksChanged() && S.A.guide;
+  const sb = $('#savebar');
+  if (sb) sb.innerHTML = S.dirty || wc ? `<div class="sbar"><span class="grow">${S.schedCh ? '전시 일정이 바뀌었어요 · 저장하면 반영돼요' : S.dirty ? '저장 안 한 내용 있음' : '출품 기획서가 바뀌었어요 · 저장하면 반영돼요'}</span>
+      ${S.restored && S.dirty ? '<button class="btn ghost sm" data-a="discard">버리기</button>' : ''}<button class="btn primary sm" data-a="save">저장하기</button></div>` : '';
+  const pc = $('#pcnote'); let off = false; try { off = localStorage.getItem('dg_ga_pc') === '1'; } catch(e){}
+  if (pc) pc.innerHTML = !off && root.host && root.host.getBoundingClientRect().width < 640
+    ? `<div class="pcnote"><span class="grow"><b>PC에서 하는 걸 추천해요</b><br><span class="muted small">전시회장 지도를 끌어다 놓는 작업이 있어서 화면이 넓은 게 편해요.</span></span><button class="btn ghost sm" data-a="pc-ok">폰에서 계속</button></div>` : '';
 }
 function drawTab(){ ({ intro: tabIntro, map: tabMap, works: tabWorks, pub: tabPub, inv: tabInvite })[S.tab](); }
 
@@ -405,8 +444,8 @@ function tabIntro(){
     ${S.covEdit ? `<div class="sub stack">
       <div class="grid2"><div><label class="f" for="f-label">위 작은 글씨</label><input class="inp" id="f-label" data-f="label" maxlength="40" value="${esc(D.label)}" placeholder="예: 목방 제40회 전시회"></div>
         <div><label class="f" for="f-sub">부제 <span class="muted">(포스터 제목 그림이 있으면 그림 속 부제로 대신해요)</span></label><input class="inp" id="f-sub" data-f="sub" maxlength="80" value="${esc(D.sub)}" placeholder="예: 차가운 계절에 새긴 따스함"></div></div>
-      <div class="grid2"><div><label class="f" for="f-dates">일정 <span class="muted">(줄마다 하나씩)</span></label><textarea class="inp" id="f-dates" data-f="dates" maxlength="400" rows="3" placeholder="12월 24일(목) – 25일(금) 11:00 – 18:00">${esc(D.dates)}</textarea></div>
-        <div><label class="f" for="f-place">장소</label><input class="inp" id="f-place" data-f="place" maxlength="100" value="${esc(D.place)}"></div></div>
+      ${S.sched && S.schedFor === X.exhId ? schedRO('일정 · 장소') : `<div class="grid2"><div><label class="f" for="f-dates">일정 <span class="muted">(줄마다 하나씩)</span></label><textarea class="inp" id="f-dates" data-f="dates" maxlength="400" rows="3" placeholder="12월 24일(목) – 25일(금) 11:00 – 18:00">${esc(D.dates)}</textarea></div>
+        <div><label class="f" for="f-place">장소</label><input class="inp" id="f-place" data-f="place" maxlength="100" value="${esc(D.place)}"></div></div>`}
     </div>` : ''}
   </div>
   ${sec(pres, '리플렛에만')}
@@ -419,7 +458,7 @@ function tabIntro(){
     <textarea class="inp" id="f-notes" data-f="notes" maxlength="1000" rows="3" placeholder="작품은 눈으로만 감상해 주세요.&#10;궁금한 점은 상주 중인 부원에게 물어봐 주세요." aria-label="관람 안내 (줄마다 하나씩)">${esc(D.notes)}</textarea>
     <p class="muted small" style="margin:0">줄마다 하나씩 적어요. 안내 화면의 지도 아래에 나와요.</p></div>
   <details class="card fixed"><summary><b>늘 같은 내용</b> <span class="muted small">— 목방은 어떤 동아리인가요? · 찾아오시는 길</span></summary>
-    <p class="muted small">고칠 필요 없이 해마다 그대로 들어가요.</p>
+    <p class="muted small">수정할 필요 없이 해마다 그대로 들어가요.</p>
     <div class="fx"><b>목방은 어떤 동아리인가요?</b><span class="muted small">안내 화면 맨 끝 · 리플렛</span><p class="desc">${esc(CLUB_INTRO)}</p></div>
     <div class="fx"><b>찾아오시는 길</b><span class="muted small">초대장 · 리플렛</span><p class="desc">${esc(PLACE)}\n${esc(WAY)}</p></div></details>
   <div class="card" id="design">${designCard()}</div>`;
@@ -614,9 +653,8 @@ function tabWorks(){
   const D = S.D, holders = D.map.items.filter(it => HOLDS(it.k));
   const opts = sel => `<option value="">지도에 안 놓음</option>${holders.map(it => `<option value="${it.id}" ${sel === it.id ? 'selected' : ''}>${esc(placeName(D, it))}</option>`).join('')}`;
   $('#tab').innerHTML = `
-  <p class="muted small" style="margin:0 0 12px">출품 기획서 내용이 그대로 관람객에게 보여요 (학번은 안 보여요). 설명을 고치려면 출품 기획서를 고친 뒤 여기서 [저장하기]를 눌러 주세요.
-    여러 명이 함께 만든 작품은 <b>[단체작품]</b>을 체크하면 리플렛 이름 칸에 이름 대신 '단체작품'으로만 나와요.
-    ${holders.length ? '' : '<br><b>먼저 [전시회장 구성] 탭에서 전시대를 놓으면, 작품마다 놓을 곳을 고를 수 있어요.</b>'}</p>
+  <p style="margin:0 0 4px"><b>출품작 ${S.works.length}점</b> · 출품작마다 놓을 전시대를 골라 주세요</p>
+  <p class="muted small" style="margin:0 0 12px">${holders.length ? '설명은 출품 기획서 그대로 보여요. 기획서를 고친 뒤 [저장하기]를 누르면 반영돼요.' : '<b>먼저 ② 전시회장 구성에서 전시대를 놓아 주세요.</b>'}</p>
   ${S.works.length ? S.works.map(w => { const at = whereIs(D, w.id);
     return `<div class="card wcard"><div class="row" style="align-items:flex-start"><div class="grow"><b class="wt">${esc(w.t || '(제목 없음)')}</b><div class="muted small">${(w.who || []).length > 1 ? `<b>${w.who.length}명</b> · ` : ''}${esc(whoText(w))}</div>
         ${(w.who || []).length > 1 || D.grp.includes(w.id) ? `<label class="ck grpck"><input type="checkbox" data-grp="${esc(w.id)}" ${D.grp.includes(w.id) ? 'checked' : ''}><span>단체작품 <span class="muted small">리플렛에 이름 대신 '단체작품'</span></span></label>` : ''}</div>
@@ -646,9 +684,9 @@ function invHTML(){
     <div><label class="f" for="i-end">맺음말</label><input class="inp" id="i-end" data-inv="end" maxlength="300" value="${esc(v.end)}" placeholder="예: 많은 관심 부탁드립니다. 전시장에서 만나요."></div>
   </div>
   <div class="card stack">
-    <div class="row"><h2 style="margin:0">전시하는 날</h2><span class="sp"></span><button class="btn ghost sm" data-a="day-add">+ 날짜 더하기</button></div>
+    <div class="row"><h2 style="margin:0">전시하는 날</h2><span class="sp"></span>${S.sched && S.schedFor === X.exhId ? '' : '<button class="btn ghost sm" data-a="day-add">+ 날짜 더하기</button>'}</div>
     <p class="muted small" style="margin:0">초대장의 달력, 'D-' 카운트다운, [캘린더에 추가]에 쓰여요.</p>
-    ${v.days.length ? v.days.map((x, i) => `<div class="row dayrow"><input class="inp" type="date" data-day="${i}" data-k="d" value="${esc(x.d)}" aria-label="날짜"><span class="muted small dl">${esc(dayLabel(x.d))}</span>
+    ${S.sched && S.schedFor === X.exhId ? schedRO('초대장 날짜') : v.days.length ? v.days.map((x, i) => `<div class="row dayrow"><input class="inp" type="date" data-day="${i}" data-k="d" value="${esc(x.d)}" aria-label="날짜"><span class="muted small dl">${esc(dayLabel(x.d))}</span>
       <input class="inp tm" type="time" data-day="${i}" data-k="o" value="${esc(x.o)}" aria-label="여는 시각"><span class="muted">–</span><input class="inp tm" type="time" data-day="${i}" data-k="c" value="${esc(x.c)}" aria-label="닫는 시각">
       <button class="btn ghost sm" data-a="day-del" data-i="${i}" aria-label="이 날짜 빼기">×</button></div>`).join('') : '<p class="muted small" style="margin:0">아직 날짜가 없어요.</p>'}
   </div>
@@ -966,6 +1004,21 @@ function wire(){
       if (k === 'publish') return save(true);
       if (k === 'unpub'){ if (!a.classList.contains('armed')){ a.classList.add('armed'); a.textContent = '한 번 더 누르면 공개를 내려요'; setTimeout(() => { if (a.isConnected){ a.classList.remove('armed'); a.textContent = '공개 내리기'; } }, 3000); return; } return save(false); }
       if (k === 'refresh') return refresh();
+      if (k === 'sched-edit'){ S.schedEd = JSON.parse(JSON.stringify({ days: S.sched.days, place: S.sched.place || S.D.place || '' })); return drawTab(); }
+      if (k === 'sed-cancel'){ S.schedEd = null; return drawTab(); }
+      if (k === 'sed-add'){ sedRead(); const E = S.schedEd, l = E.days[E.days.length - 1]; let nd = '';
+        if (l && /^\d{4}-\d\d-\d\d$/.test(l.d)){ const t = new Date(l.d + 'T00:00:00'); t.setDate(t.getDate() + 1); nd = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
+        E.days.push({ d: nd, o: l ? l.o : '11:00', c: l ? l.c : '18:00' }); return drawTab(); }
+      if (k === 'sed-del'){ sedRead(); S.schedEd.days.splice(+a.dataset.i, 1); return drawTab(); }
+      if (k === 'sed-save'){ sedRead(); const E = S.schedEd, nd = window.dgNormDate || (x => x), nt = window.dgNormTime || (x => x);
+        const days = E.days.map(x => ({ d: nd(x.d), o: nt(x.o), c: nt(x.c) }));
+        if (days.some(x => !x.d || !x.o || !x.c)) return toast('날짜 · 시간을 다시 확인해 주세요');
+        if (!DG.saveSched) return toast('일정 저장을 못 하는 판이에요');
+        a.disabled = true;
+        DG.saveSched(X.exhId, { days, place: E.place || '' }).then(sc => { S.sched = sc; S.schedFor = X.exhId; S.schedEd = null; applySched(); drawTab(); drawStatus(); toast('일정 수정 완료 · 아래 [저장하기]로 안내서에도 반영돼요'); })
+          .catch(e => { a.disabled = false; toast(e.message); });
+        return; }
+      if (k === 'pc-ok'){ try { localStorage.setItem('dg_ga_pc', '1'); } catch(e){} return drawStatus(); }
       if (k === 'discard'){ lsSet(draftKey(), null); setData(S.A); S.restored = false; main(); return toast('마지막으로 저장한 내용으로 돌아왔어요'); }
       if (k === 'preview') return preview();
       if (k === 'pv-close') return closePv();
@@ -1071,7 +1124,7 @@ function reset(){ Object.assign(S, { A: null, D: null, sel: null, pick: null, un
 window.dgAnnae = { admin, peek, reset, mapSVG, pubWorks, invData: () => invData(normalize(clone(S.D), S.works)) };
 
 const CSS = `*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:host{display:block;margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14px;line-height:1.55;word-break:keep-all;min-height:100vh;position:relative;text-align:left;color-scheme:var(--scheme)}
+:host{display:block;margin:0;background:var(--bg);color:var(--ink);font-family:"Gothic A1","IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14px;line-height:1.55;word-break:keep-all;min-height:100vh;position:relative;text-align:left;color-scheme:var(--scheme)}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:inherit}
 .top{background:var(--bg);padding:16px 22px 12px;position:sticky;top:0;z-index:20}
@@ -1082,8 +1135,8 @@ a{color:inherit}
 .top .ttl{white-space:nowrap}
 .top .back{background:none;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:3px 12px;font-size:11.5px;cursor:pointer;flex:none}
 .main{max-width:880px;margin:0 auto;padding:10px 22px 60px}
-h1{font-family:"Gowun Batang","Noto Serif KR",serif;font-size:20px;line-height:1.3;letter-spacing:-.02em;font-weight:700}
-h2{font-family:"Gowun Batang","Noto Serif KR",serif;font-size:16.5px;margin:0 0 8px;font-weight:700}
+h1{font-family:"Gothic A1",sans-serif;letter-spacing:-.02em;font-size:20px;line-height:1.3;letter-spacing:-.02em;font-weight:700}
+h2{font-family:"Gothic A1",sans-serif;letter-spacing:-.015em;font-size:16.5px;margin:0 0 8px;font-weight:700}
 h3{font-size:14px;margin:0 0 6px}
 .muted{color:var(--muted)}.small{font-size:12px}.grow{flex:1;min-width:0}.sp{flex:1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 14px}
@@ -1166,7 +1219,7 @@ svg .hit{fill:transparent;cursor:pointer}svg .hit.sel{cursor:move;touch-action:n
 .lfframe{flex:1;width:min(1100px,100%);margin:0 auto;border-radius:10px;overflow:hidden;background:#8a8f88}.lfframe iframe{width:100%;height:100%;border:0;display:block}
 .tips{margin:0;padding-left:18px}
 .duo2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.duo2>.card{display:flex;flex-direction:column}
-@media (max-width:560px){.duo2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.duo2{grid-template-columns:minmax(0,1fr)}}@container (max-width:560px){.duo2{grid-template-columns:minmax(0,1fr)}}
 .cov{border-radius:10px;padding:22px 20px;background:var(--soft);text-align:center;max-width:420px;margin:0 auto}
 .covk{font-size:12px;color:var(--muted)}.covt{font-family:"Gowun Batang",serif;font-size:34px;font-weight:700;line-height:1.1;margin-top:10px}.covs{margin-top:6px;color:var(--muted);font-size:13px}
 .covti{display:block;width:88%;margin:12px auto 0}.covd{white-space:pre-line;margin-top:14px;font-size:12.5px;line-height:1.6}
@@ -1207,6 +1260,30 @@ details>summary{cursor:pointer;color:var(--muted);font-size:12.5px;padding:6px 0
 .pvbar{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:10px;padding:8px 10px 8px 14px;width:min(430px,100%);margin-bottom:10px;flex-wrap:wrap}
 .pvphone{flex:1;width:min(430px,100%);border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .pvphone iframe{width:100%;height:100%;border:0;display:block}
-@media (max-width:560px){ .grid2{grid-template-columns:minmax(0,1fr)} .grid4{grid-template-columns:repeat(2,minmax(0,1fr))} .main{padding:8px 16px 60px} .top{padding:14px 16px 10px} .wcard .place{max-width:100%;width:100%} }
-@media (prefers-reduced-motion:reduce){ *{transition:none!important} }`;
+@media (max-width:560px){ .grid2{grid-template-columns:minmax(0,1fr)} .grid4{grid-template-columns:repeat(2,minmax(0,1fr))} .main{padding:8px 16px 60px} .top{padding:14px 16px 10px} .wcard .place{max-width:100%;width:100%} }@container (max-width:560px){ .grid2{grid-template-columns:minmax(0,1fr)} .grid4{grid-template-columns:repeat(2,minmax(0,1fr))} .main{padding:8px 16px 60px} .top{padding:14px 16px 10px} .wcard .place{max-width:100%;width:100%} }
+@media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+/* 59판(리뉴얼): 탭을 단계 줄로 */
+.tabs.hsteps{border-bottom:0;gap:0;margin:6px -4px 16px;overflow:visible}
+.tabs.hsteps button{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 2px 4px;border:0;border-bottom:0;margin:0;background:none;font-size:12px;white-space:normal;text-align:center;color:var(--muted);cursor:pointer;line-height:1.3}
+.tabs.hsteps button::before,.tabs.hsteps button::after{content:"";position:absolute;top:15px;height:3px;background:var(--line)}
+.tabs.hsteps button::before{left:0;right:50%}.tabs.hsteps button::after{left:50%;right:0}
+.tabs.hsteps button:first-child::before,.tabs.hsteps button:last-child::after{display:none}
+.tabs.hsteps .c{position:relative;z-index:1;width:32px;height:32px;box-sizing:border-box;border-radius:50%;border:2px solid var(--line);background:var(--card,var(--bg));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.tabs.hsteps button.on .c{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent)}
+.tabs.hsteps button.on{color:var(--ink);font-weight:700}
+.tabs.hsteps button,.tabs.hsteps button.on{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0 2px 4px!important;outline-offset:2px}
+.tabs.hsteps button.on .c{background:var(--card,var(--bg))}
+.tabs.hsteps .hsl{display:block;line-height:1.3}
+[hidden]{display:none!important}
+/* 59판(리뉴얼): 아래 저장 줄 · 단계 숫자 · PC 권장 */
+#savebar{position:sticky;bottom:14px;z-index:30;margin-top:8px}
+.sbar{display:flex;align-items:center;gap:8px;max-width:min(520px,calc(100% - 70px));background:var(--card,var(--bg));border:1px solid var(--line);border-radius:14px;padding:10px 12px 10px 16px;box-shadow:0 8px 24px rgba(20,24,22,.14);font-size:13px}
+.sbar .grow,.pcnote .grow{flex:1;min-width:0}
+.schedro{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5}
+.schedro .grow{flex:1;min-width:0}
+.sched-ed{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.sed-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.sed-row .sed-d{grid-area:1/1/2/4}.sed-row>button{grid-area:1/4/2/5}.sed-row input[data-k="o"]{grid-area:2/1}.sed-row>span{grid-area:2/2}.sed-row input[data-k="c"]{grid-area:2/3}
+.sed-row .inp{min-width:0;width:100%}
+.pcnote{display:flex;align-items:center;gap:10px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13px}`;
 })();
