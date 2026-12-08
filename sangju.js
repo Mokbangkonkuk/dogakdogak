@@ -388,7 +388,7 @@ const typing = () => { const a = root.activeElement; return !!(a && /^(INPUT|TEX
 function syncPub(){
   // 임원진이 바꾼 내용을 부원 화면 저장본에도 바로 반영해요
   const A = S.admin; if (!A) return;
-  S.pub = { ex: {id: A.ex.id, title: A.ex.title}, cfg: {title: A.cfg.title, notice: A.cfg.notice, open: A.cfg.open, k: A.cfg.k, days: A.cfg.days}, theme: A.theme, count: A.responses.length, result: null };
+  S.pub = { ex: {id: A.ex.id, title: A.ex.title}, cfg: {title: A.cfg.title, notice: A.cfg.notice, open: A.cfg.open, k: A.cfg.k, minH: A.cfg.minH, days: A.cfg.days}, theme: A.theme, count: A.responses.length, result: null };
   if (DG.cacheSet) DG.cacheSet(DG.PWK, 'dg_sj_adm_' + X.exhId, A);
 }
 function adminMain(){
@@ -627,7 +627,7 @@ function formStep2(mine){
   $('#fStep2').innerHTML = `
   <div class="card">
     <h2>2. 상주할 수 있는 시간을 모두 칠해 주세요</h2>
-    <p class="muted small" style="margin-top:-4px">${open ? '<b>' + minH(c.days) + '시간 이상</b> 칠해 주세요. 칸을 누르거나 손가락으로 쭉 끌면 한꺼번에 칠해져요. 다시 누르면 지워져요. 많이 칠할수록 배분이 고르게 돼요.' : '지금은 받지 않아요. 적어 둔 시간만 볼 수 있어요.'}</p>
+    <p class="muted small" style="margin-top:-4px">${open ? '<b>' + minH(c) + '시간 이상</b> 칠해 주세요. 칸을 누르거나 손가락으로 쭉 끌면 한꺼번에 칠해져요. 다시 누르면 지워져요. 많이 칠할수록 배분이 고르게 돼요.' : '지금은 받지 않아요. 적어 둔 시간만 볼 수 있어요.'}</p>
     ${mine ? `<p class="small" style="margin:0 0 8px"><span class="chip on">저장된 응답을 불러왔어요</span></p>` : ''}
     <div class="gwrap"><div id="fGrid"></div></div>
     <div class="legend"><span><i style="background:var(--accent);border-color:var(--accent)"></i>가능</span><span><i></i>안 됨</span><span><i style="background:repeating-linear-gradient(135deg,transparent 0 3px,var(--soft) 3px 6px);border-color:transparent"></i>운영 안 하는 시간</span></div>
@@ -642,19 +642,20 @@ function formStep2(mine){
   const upd = () => {
     const ranges = rangesOf(sel, c.days);
     const tot = [...sel].filter(k => validKeys(c.days).has(k)).length;
-    const need = minH(c.days);
+    const need = minH(c);
     $('#fSum').innerHTML = `고른 시간 <b>${tot}시간</b>` + (open && tot < need ? ` <span style="color:var(--red)">· ${need - tot}시간 더 칠해 주세요</span>` : '') + (ranges.length ? '<br><span class="muted">' + ranges.map(x => esc(fmtDate(x.date)) + ' ' + x.rs.map(r => fmtRange(r[0], r[1])).join(', ')).join('<br>') + '</span>' : '');
   };
   drawGrid($('#fGrid'), c.days, {mode: open ? 'edit' : 'view', sel, onChange: () => { S.formDirty = true; upd(); }});
   upd();
   $('#fStep2').scrollIntoView({behavior:'smooth', block:'start'});
 }
-const MIN_H = 4;   // 부원 한 사람이 적어야 하는 최소 시간
-const minH = days => Math.min(MIN_H, validKeys(days).size);
+const MIN_H = 4;   // 부원 한 사람이 적어야 하는 최소 시간 (기본값 · [상주 설정]에서 바꿔요)
+const minOf = c => { const v = Math.round(+(c && c.minH)); return c && c.minH != null && v >= 0 ? v : MIN_H; };
+const minH = c => Math.min(minOf(c), validKeys(c.days).size);
 async function formSave(){
   const c = S.pub.cfg; const err = $('#fErr2'); err.textContent = '';
   const avail = [...S.formSel].filter(k => validKeys(c.days).has(k));
-  const need = minH(c.days);
+  const need = minH(c);
   if (avail.length < need) return err.textContent = `가능한 시간을 ${need}시간 이상 칠해 주세요 (지금 ${avail.length}시간)`;
   const b = $('#fSave'); b.disabled = true; b.textContent = '저장하는 중…';
   try {
@@ -810,6 +811,9 @@ function tabSet(){
   <div class="card">
     <h2>한 타임에 몇 명</h2>
     <select class="inp" id="sK" style="max-width:160px">${[1,2,3,4,5].map(n => `<option value="${n}" ${n === c.k ? 'selected' : ''}>${n}명</option>`).join('')}</select>
+    <h2 style="margin-top:16px">한 사람 최소 시간</h2>
+    <select class="inp" id="sMin" style="max-width:160px">${[0,1,2,3,4,5,6,8,10].map(n => `<option value="${n}" ${n === minOf(c) ? 'selected' : ''}>${n ? n + '시간 이상' : '제한 없음'}</option>`).join('')}</select>
+    <p class="muted small" style="margin:6px 0 0">부원이 이보다 적게 칠하면 저장되지 않아요.</p>
   </div>
   <div class="err" id="sErr"></div>
   <button class="btn primary block" id="sSave" onclick="SJ.saveCfg()">설정 저장하기</button>
@@ -847,11 +851,11 @@ function addDay(){
 async function saveCfg(){
   const c = S.cfgEdit; const err = $('#sErr'); err.textContent = '';
   c.open = $('#sOpen').checked; c.title = $('#sTitle').value.trim(); c.notice = $('#sNotice').value.trim();
-  c.k = +$('#sK').value; c.defOpen = +$('#sOpenH').value; c.defClose = +$('#sCloseH').value;
+  c.k = +$('#sK').value; if ($('#sMin')) c.minH = +$('#sMin').value; c.defOpen = +$('#sOpenH').value; c.defClose = +$('#sCloseH').value;
   const bad = c.days.find(d => d.close <= d.open);
   if (bad) return err.textContent = `${fmtDate(bad.date)}: 닫는 시간이 여는 시간보다 늦어야 해요`;
   const b = $('#sSave'); b.disabled = true; b.textContent = '저장하는 중…';
-  try { await adminWrite('sjSaveConfig', c); S.pub.cfg = Object.assign({}, S.pub.cfg, {title: S.admin.cfg.title, notice: S.admin.cfg.notice, open: S.admin.cfg.open, k: S.admin.cfg.k, days: S.admin.cfg.days}); lsSet(pubKey(), S.pub); refreshPubLater(); setTop(); toast('설정을 저장했어요'); tabSet(); }
+  try { await adminWrite('sjSaveConfig', c); S.pub.cfg = Object.assign({}, S.pub.cfg, {title: S.admin.cfg.title, notice: S.admin.cfg.notice, open: S.admin.cfg.open, k: S.admin.cfg.k, minH: S.admin.cfg.minH, days: S.admin.cfg.days}); lsSet(pubKey(), S.pub); refreshPubLater(); setTop(); toast('설정을 저장했어요'); tabSet(); }
   catch(e){ err.textContent = e.message; b.disabled = false; b.textContent = '설정 저장하기'; }
 }
 function noticeText(){
@@ -1056,7 +1060,7 @@ const Mock = {
   },
   title(id){ return (X.demoTitles || {})[id] || (X.ex && X.ex.title) || '목방 전시회'; },
   adm(id, e){ return {ex: {id, title: this.title(id), poster: (X.ex && X.ex.poster) || ''}, cfg: e.cfg, theme: e.theme, url: '', responses: e.responses, result: e.result, published: e.published}; },
-  sjInfo(exhId){ const db = this.db(), [id, e] = this.ex(db, exhId); return {ex: {id, title: this.title(id)}, cfg: {title: e.cfg.title, notice: e.cfg.notice, open: e.cfg.open, k: e.cfg.k, days: e.cfg.days}, theme: e.theme, count: e.responses.length, result: e.published && e.result ? publicResult(e.result) : null}; },
+  sjInfo(exhId){ const db = this.db(), [id, e] = this.ex(db, exhId); return {ex: {id, title: this.title(id)}, cfg: {title: e.cfg.title, notice: e.cfg.notice, open: e.cfg.open, k: e.cfg.k, minH: e.cfg.minH, days: e.cfg.days}, theme: e.theme, count: e.responses.length, result: e.published && e.result ? publicResult(e.result) : null}; },
   sjMine(exhId, sid, name){ const [, e] = this.ex(this.db(), exhId); const r = e.responses.find(x => x.sid === sid); if (!r) return null; if (normName(r.name) !== normName(name)) throw new Error('이 학번은 다른 이름으로 저장돼 있어요. 이름을 확인해 주세요.'); return {avail: r.avail, memo: r.memo}; },
   sjSubmit(exhId, sid, name, avail, memo){
     const db = this.db(), [, e] = this.ex(db, exhId);
