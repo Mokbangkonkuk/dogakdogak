@@ -50,10 +50,10 @@ function watchTheme(){
 
 /* ---------- 지도에 놓는 것들 ---------- */
 const K = {
-  stand: { name: '전시대', w: 40, h: 40, holds: true, hint: '작품을 올리는 네모 전시대' },
-  table: { name: '긴 테이블', w: 180, h: 60, holds: true, hint: '작품 여러 개를 올리는 긴 책상' },
-  hang:  { name: '벽 걸이 자리', w: 200, h: 10, holds: true, hint: '벽에 작품을 거는 자리 · 여러 점 걸 수 있어요' },
-  wall:  { name: '벽 · 칸막이', w: 300, h: 10 },
+  stand: { name: '전시대', w: 40, h: 40, holds: true, fixed: true, hint: '39.5 × 39.5 cm · 크기 고정' },   // 62c판: 실제 39.5cm (지도는 cm 단위라 40)
+  table: { name: '긴 테이블', w: 180, h: 60, holds: true, hint: '크기는 직접 정해요' },
+  hang:  { name: '벽 걸이 자리', w: 200, h: 10, holds: true, hint: '벽에 거는 작품 · 여러 점' },
+  wall:  { name: '입간판', w: 100, h: 8, fixed: true, hint: '가로 100 cm · A0보다 조금 크게' },
   door:  { name: '입구', w: 120, h: 20 },
   exit:  { name: '출구', w: 120, h: 20 },
   text:  { name: '글씨', w: 240, h: 50 },
@@ -391,7 +391,7 @@ function designCard(){
 function render(){ document.title = (X.ex.title || '전시회') + (S.mode === 'place' ? ' · 작품 배치' : ' · 전시 안내서'); main(); }
 function main(){
   const tt = root.querySelector('.top .ttl'); if (tt) tt.textContent = S.mode === 'place' ? '임원진 · 작품 배치' : '임원진 · 전시 안내서';
-  $('#app').classList.toggle('wide', S.mode === 'place' && S.tab === 'works');
+  $('#app').classList.toggle('wide', S.mode === 'place');
   if (S.mode === 'place') return mainPlace();
   const A = S.A, n = S.works.length;
   $('#app').innerHTML = `
@@ -522,28 +522,94 @@ async function prevGo(){
 }
 
 /* ---------- 전시회장 구성 탭 (전시대 배치 · 관람 순서) ---------- */
+/* 62c판: 전시대 · 벽 그리기 — 작품 놓는 자리 3개를 크게, 누르고 → 지도에서 놓을 곳 누르기, 고른 것 옆에 작은 단추 */
+const TICO = {
+  stand: '<rect x="5" y="5" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
+  table: '<rect x="2" y="8" width="18" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>',
+  hang: '<rect x="2" y="9" width="18" height="4" rx="2" fill="currentColor"/>',
+  wall: '<rect x="7" y="3" width="8" height="13" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 19l3-3M16 19l-3-3" stroke="currentColor" stroke-width="1.8"/>',
+  door: '<rect x="3" y="15" width="16" height="4" fill="currentColor" opacity=".55"/><path d="M11 4v8M8 9l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  exit: '<rect x="3" y="15" width="16" height="4" fill="currentColor" opacity=".35"/><path d="M11 12V4M8 7l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  text: '<text x="11" y="16" text-anchor="middle" font-size="13" font-weight="800" fill="currentColor">가</text>',
+  zone: '<rect x="3" y="4" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2"/>',
+  row: '<rect x="2" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/>' };
+const tico = (k, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 22 22" aria-hidden="true">${TICO[k]}</svg>`;
+const MAIN_T = ['stand', 'table', 'hang'], DECO_T = ['wall', 'door', 'exit', 'text', 'zone'];
+const SIZE_TXT = { stand: '39.5 × 39.5 cm', wall: '가로 100 cm' };
 function tabMap(){
   const D = S.D, M = D.map;
   $('#tab').innerHTML = `
-  <div class="card">
-    <div class="row" style="justify-content:space-between">
-      <div class="row" style="gap:6px"><label class="f" style="margin:0">방 크기</label>
+  <div class="card dt">
+    <div class="dt-l">
+      <div class="dt-sec">작품 놓는 자리</div>
+      <div class="dt-main">${MAIN_T.map(k => `<button class="dt-big" data-place="${k}" aria-pressed="false"><span class="dt-ic">${tico(k, 24)}</span><span class="dt-tx"><b>${K[k].name}</b><span>${esc(K[k].hint || '')}</span></span></button>`).join('')}</div>
+      <button class="dt-link" data-a="multi" aria-expanded="${S.multi}">${tico('row', 18)}전시대 줄로 놓기</button>
+      <div id="multi"></div>
+      <div class="dt-hr"></div>
+      <button class="dt-sec dt-fold" data-a="deco" aria-expanded="${!!S.decoOpen}">방 꾸미기 <span class="dt-car">▾</span></button>
+      <div class="dt-deco${S.decoOpen ? ' open' : ''}">${DECO_T.map(k => `<button class="dt-chip" data-place="${k}" aria-pressed="false" title="${esc(K[k].hint || '')}">${tico(k, 18)}${K[k].name}</button>`).join('')}</div>
+    </div>
+    <div class="dt-r">
+      <div class="row dt-room"><label class="f" style="margin:0">방 크기</label>
         <input class="inp n" type="number" inputmode="decimal" step="0.5" min="2" max="100" data-room="W" value="${M.W / 100}" aria-label="가로 m"><span class="muted small">m ×</span>
-        <input class="inp n" type="number" inputmode="decimal" step="0.5" min="2" max="100" data-room="H" value="${M.H / 100}" aria-label="세로 m"><span class="muted small">m</span></div>
-      <label class="ck sm"><input type="checkbox" data-a="route" ${M.route !== false ? 'checked' : ''}> 동선 화살표</label>
+        <input class="inp n" type="number" inputmode="decimal" step="0.5" min="2" max="100" data-room="H" value="${M.H / 100}" aria-label="세로 m"><span class="muted small">m</span><span class="sp"></span>
+        <label class="ck sm"><input type="checkbox" data-a="route" ${M.route !== false ? 'checked' : ''}> 동선 화살표</label></div>
+      <div class="mapwrap"><div class="zoom"><button data-z="-1" aria-label="작게">−</button><button data-z="0">맞추기</button><button data-z="1" aria-label="크게">+</button><button data-a="undo" aria-label="되돌리기">↶</button></div>
+        <div class="mapbox" id="mapbox"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <div class="placebar" id="placebar" hidden></div><div class="mapguide" id="mapguide" hidden></div><div class="seltb" id="seltb" hidden></div></div>
+      <p class="muted small" id="maphint" style="margin:8px 2px 0"></p>
+      <div id="selp"></div>
     </div>
-    <div class="tools">
-      ${['stand', 'table', 'hang', 'wall', 'door', 'exit', 'text', 'zone'].map(k => `<button class="tl" data-add="${k}" title="${esc(K[k].hint || '')}">+ ${K[k].name}</button>`).join('')}
-      <button class="tl" data-a="multi" aria-expanded="${S.multi}">여러 개 한 번에</button>
-    </div>
-    <div id="multi"></div>
-    <div class="mapwrap"><div class="zoom"><button data-z="-1" aria-label="작게">−</button><button data-z="0">맞추기</button><button data-z="1" aria-label="크게">+</button><button data-a="undo" aria-label="되돌리기">↶</button></div>
-      <div class="mapbox" id="mapbox"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
-    <p class="muted small" id="maphint" style="margin:8px 0 0"></p>
-    <div id="selp"></div>
   </div>
   <div class="card" id="orderp"></div>`;
   drawMulti(); drawMap(true); drawSel(); drawOrder();
+  $('#mapbox').addEventListener('scroll', () => requestAnimationFrame(drawTb), { passive: true });
+}
+function drawTools(){
+  root.querySelectorAll('[data-place]').forEach(b => { const on = S.place === b.dataset.place; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  const pb = $('#placebar'); if (pb){ pb.hidden = !S.place;
+    if (S.place) pb.innerHTML = `${tico(S.place, 18)}<span><b>${K[S.place].name}</b> · 놓을 곳을 눌러요</span><button data-a="place-stop">그만 놓기</button>`; }
+  const g = $('#mapguide'); if (g){ const none = !S.D.map.items.some(it => HOLDS(it.k)); g.hidden = !(none && !S.place && !S.pick);
+    if (!g.hidden) g.innerHTML = `<b>이렇게 시작해요</b><span><i>1</i>왼쪽 위 <b>[전시대]</b>를 골라요</span><span><i>2</i>지도에서 <b>놓을 곳을 눌러요</b></span><span><i>3</i>놓은 걸 누르면 돌리기 · 복사 · 지우기</span>`; }
+}
+function drawTb(){
+  const tb = $('#seltb'), svg = $('#map'), wrap = root.querySelector('.mapwrap'); if (!tb || !svg || !wrap) return;
+  const it = S.sel && !S.pick && !S.place && itemById(S.D, S.sel);
+  if (!it){ tb.hidden = true; tb.innerHTML = ''; tb.dataset.id = ''; return; }
+  const focused = tb.contains(root.activeElement);
+  if (!focused || tb.dataset.id !== it.id){
+    const num = (f, v) => `<input class="tb-n" type="number" inputmode="numeric" min="10" max="5000" step="10" data-it="${f}" value="${v}" aria-label="${f === 'w' ? '가로' : '세로'} cm">`;
+    const long = it.w >= it.h ? 'w' : 'h';
+    const size = K[it.k].fixed ? `<span class="tb-t">${SIZE_TXT[it.k] || ''} · 고정</span>`
+      : it.k === 'hang' ? `<span class="tb-t">길이 ${num(long, it[long])} cm</span>`
+      : it.k === 'door' || it.k === 'exit' ? `<span class="tb-t">너비 ${num(long, it[long])} cm</span>`
+      : `<span class="tb-t">가로 ${num('w', it.w)} × 세로 ${num('h', it.h)} cm</span>`;
+    const canRot = it.k !== 'stand';
+    tb.innerHTML = `<span class="tb-k">${tico(it.k, 16)}${esc(K[it.k].name)}</span>${size}<i></i>`
+      + (canRot ? '<button data-a="rot">↻ 돌리기</button>' : '') + '<button data-a="dup">복사</button>'
+      + (it.k !== 'wall' ? `<button data-a="tb-name">${it.k === 'text' ? '글씨' : '이름'}</button>` : '') + '<button data-a="del" class="red">지우기</button>';
+    tb.dataset.id = it.id;
+  }
+  tb.hidden = false;
+  const m = svg.getScreenCTM(); if (!m) return; const wr = wrap.getBoundingClientRect();
+  const x0 = it.x * m.a + m.e - wr.left, y0 = it.y * m.d + m.f - wr.top, x1 = (it.x + it.w) * m.a + m.e - wr.left, y1 = (it.y + it.h) * m.d + m.f - wr.top;
+  const tw = tb.offsetWidth, th = tb.offsetHeight, W = wrap.clientWidth;
+  let top = y0 - th - 12; if (top < 6) top = y1 + 12;
+  tb.style.left = Math.max(6, Math.min(W - tw - 6, (x0 + x1) / 2 - tw / 2)) + 'px'; tb.style.top = Math.max(6, top) + 'px';
+}
+function svgPt(e){ const svg = $('#map'), m = svg && svg.getScreenCTM(); if (!m) return null; const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(m.inverse()); return { x: q.x, y: q.y }; }
+function placeAt(pt){
+  const k = S.place; if (!k || !pt) return;
+  const M = S.D.map; if (pt.x < -20 || pt.y < -20 || pt.x > M.W + 20 || pt.y > M.H + 20) return;
+  const it = addItem(k, pt, true);
+  if (MAIN_T.includes(k)){ S.sel = null; drawMap(); drawSel(); }
+  else { S.place = null; S.sel = it.id; drawMap(); drawSel(); }
+}
+function ghostMove(e){
+  const svg = $('#map'); if (!S.place || !svg) return; const pt = svgPt(e); if (!pt) return;
+  const d = K[S.place]; let g = svg.querySelector('#ghost');
+  if (!g){ g = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); g.id = 'ghost'; g.setAttribute('rx', 3); svg.appendChild(g); }
+  g.setAttribute('x', snap10(pt.x - d.w / 2)); g.setAttribute('y', snap10(pt.y - d.h / 2)); g.setAttribute('width', d.w); g.setAttribute('height', d.h);
 }
 function scale(){ const box = $('#mapbox'), svg = $('#map'); if (!box || !svg) return 1; const W = S.D.map.W, H = S.D.map.H, U = Math.max(W, H); return svg.clientWidth / (W + U * 0.1); }
 function drawMap(fit){
@@ -552,19 +618,27 @@ function drawMap(fit){
   const baseW = box.clientWidth || 600, w = Math.round(baseW * S.zoom);
   svg.setAttribute('width', w); svg.setAttribute('height', Math.round(w * vbH / vbW));
   const r = mapSVG(S.D, { editor: true, sel: S.sel, pick: S.pick ? new Set(S.pick) : null, minHit: 34 / (w / vbW) });
-  svg.setAttribute('viewBox', r.vb); svg.innerHTML = r.body;
-  const h = $('#maphint');
-  if (h) h.textContent = S.pick ? `보는 순서대로 전시대를 눌러 주세요 (${S.pick.length} / ${S.D.order.length})` : S.sel ? '한 번 더 누른 채로 끌면 옮겨져요. 빈 곳을 누르면 선택이 풀려요.' : '놓을 것을 위 단추로 더하고, 눌러서 고른 뒤 끌어서 옮겨요. 숫자는 관람 순서예요.';
+  const sit = S.sel && !S.pick && !S.place && itemById(S.D, S.sel), hs = 12 / (w / vbW);
+  const rsz = sit && !K[sit.k].fixed && sit.k !== 'text' ? `<rect class="rsz" data-id="${sit.id}" x="${sit.x + sit.w - hs / 2}" y="${sit.y + sit.h - hs / 2}" width="${hs}" height="${hs}" rx="${hs / 5}"/>` : '';
+  svg.setAttribute('viewBox', r.vb); svg.innerHTML = r.body + rsz;
+  svg.classList.toggle('placing', !!S.place);
+  const h = $('#maphint'), c = {}; S.D.map.items.forEach(it => { c[it.k] = (c[it.k] || 0) + 1; });
+  const cnt = ['stand', 'table', 'hang', 'wall'].filter(k => c[k]).map(k => `${K[k].name} ${c[k]}`).join(' · ');
+  if (h) h.textContent = S.pick ? `보는 순서대로 전시대를 눌러 주세요 (${S.pick.length} / ${S.D.order.length})`
+    : S.place ? (MAIN_T.includes(S.place) ? '계속 누르면 계속 놓여요 · [그만 놓기]나 Esc로 끝' : '한 번 누르면 놓여요')
+    : sit ? '누른 채로 끌면 옮겨져요' + (rsz ? ' · 모서리 □를 끌면 크기가 바뀌어요' : '') + ' · 빈 곳을 누르면 선택이 풀려요'
+    : (cnt || '아직 아무것도 없어요') + ' · 숫자는 관람 순서예요';
+  drawTools(); requestAnimationFrame(drawTb);
 }
 function visibleCenter(){
   const box = $('#mapbox'), sc = scale(), M = S.D.map, U = Math.max(M.W, M.H), pad = U * 0.05;
   return { x: (box.scrollLeft + box.clientWidth / 2) / sc - pad, y: (box.scrollTop + Math.min(box.clientHeight, $('#map').clientHeight) / 2) / sc - pad };
 }
 const snap10 = v => Math.round(v / 10) * 10;
-function addItem(k, at){
+function addItem(k, at, exact){
   const M = S.D.map, c = at || visibleCenter(), d = K[k];
   let x = snap10(Math.max(0, Math.min(M.W - d.w, c.x - d.w / 2))), y = snap10(Math.max(0, Math.min(M.H - d.h, c.y - d.h / 2)));
-  while (M.items.some(it => it.x === x && it.y === y)){ x += 20; y += 20; }
+  if (!exact) while (M.items.some(it => it.x === x && it.y === y)){ x += 20; y += 20; }
   const it = { id: uid(), k, x, y, w: d.w, h: d.h, lab: '' }; if (HOLDS(k)) it.ws = [];
   snap(); M.items.push(it); S.sel = it.id; markDirty(); drawMap(); drawSel(); drawOrder();
   return it;
@@ -598,11 +672,8 @@ function drawSel(){
   const n = numOf(S.D, it.id), holds = HOLDS(it.k);
   const ph = { stand: '예: 창가 쪽', table: '예: 소품 테이블', hang: '예: 창문 쪽 벽', door: '입구', exit: '출구', text: '예: 창문 쪽', zone: '예: 38기 작품', wall: '' }[it.k];
   el.innerHTML = `<div class="sub stack">
-    <div class="row"><b>${esc(K[it.k].name)}${n ? ` · ${n}번` : ''}</b><span class="sp"></span>
-      <button class="btn ghost sm" data-a="rot" title="가로 세로 바꾸기">90° 돌리기</button><button class="btn ghost sm" data-a="dup">복사</button><button class="btn danger sm" data-a="del">지우기</button></div>
-    ${it.k !== 'wall' ? `<div><label class="f">${it.k === 'text' ? '보일 글씨' : '이름 (선택)'}</label><input class="inp" data-it="lab" maxlength="40" value="${esc(it.lab)}" placeholder="${esc(ph)}"></div>` : ''}
-    <div class="grid4">
-      <label class="f">가로 cm<input class="inp" type="number" min="5" step="5" data-it="w" value="${it.w}"></label><label class="f">세로 cm<input class="inp" type="number" min="5" step="5" data-it="h" value="${it.h}"></label>
+    <div class="row" style="align-items:flex-end;gap:12px">
+      ${it.k !== 'wall' ? `<div style="flex:1;min-width:160px"><label class="f">${esc(K[it.k].name)}${n ? ` · ${n}번` : ''} · ${it.k === 'text' ? '보일 글씨' : '이름 (선택)'}</label><input class="inp" id="sel-lab" data-it="lab" maxlength="40" value="${esc(it.lab)}" placeholder="${esc(ph)}"></div>` : `<b style="flex:1">${esc(K[it.k].name)}</b>`}
       <div class="nudge"><span class="f">조금씩 옮기기</span><div><button data-nx="-1" aria-label="왼쪽">←</button><button data-ny="-1" aria-label="위">↑</button><button data-ny="1" aria-label="아래">↓</button><button data-nx="1" aria-label="오른쪽">→</button></div></div>
     </div>
     ${holds ? `<div><label class="f">올린 작품 <span class="muted">(${(it.ws || []).length}점 · 고르면 관람 순서에 들어가요)</span></label>${worksPicker(it)}</div>` : ''}
@@ -640,6 +711,10 @@ function autoOrder(){
 let drag = null;
 function onDown(e){
   const svg = $('#map'); if (!svg || !svg.contains(e.target)) return;
+  if (S.place){ placeAt(svgPt(e)); e.preventDefault(); return; }
+  const rz = e.target.closest('.rsz');
+  if (rz){ const it = itemById(S.D, rz.dataset.id), m = svg.getScreenCTM(); if (!it || !m) return;
+    drag = { id: it.id, rs: true, sx: e.clientX, sy: e.clientY, ow: it.w, oh: it.h, k: 1 / m.a, moved: false }; try { svg.setPointerCapture(e.pointerId); } catch(_){} e.preventDefault(); return; }
   const hit = e.target.closest('.hit'), id = hit && hit.dataset.id;
   if (S.pick){ if (!id) return; const it = itemById(S.D, id); if (!it || !(it.ws && it.ws.length)) return toast('작품을 올린 전시대만 고를 수 있어요');
     const i = S.pick.indexOf(id); i < 0 ? S.pick.push(id) : S.pick.splice(i, 1); drawMap(); drawOrder(); if (S.pick.length === S.D.order.length) pickDone(); return; }
@@ -656,6 +731,10 @@ function onMove(e){
   if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
   if (!drag.moved){ snap(); drag.moved = true; }
   const it = itemById(S.D, drag.id), M = S.D.map;
+  if (drag.rs){
+    if (it.k === 'hang' || it.k === 'door' || it.k === 'exit'){ if (it.w >= it.h) it.w = Math.max(30, snap10(drag.ow + dx)); else it.h = Math.max(30, snap10(drag.oh + dy)); }
+    else { it.w = Math.max(20, snap10(drag.ow + dx)); it.h = Math.max(20, snap10(drag.oh + dy)); }
+    if (!drag.raf) drag.raf = requestAnimationFrame(() => { if (drag) drag.raf = 0; drawMap(); }); e.preventDefault(); return; }
   it.x = Math.max(-it.w / 2, Math.min(M.W - it.w / 2, snap10(drag.ox + dx))); it.y = Math.max(-it.h / 2, Math.min(M.H - it.h / 2, snap10(drag.oy + dy)));
   if (!drag.raf) drag.raf = requestAnimationFrame(() => { if (drag) drag.raf = 0; drawMap(); });
   e.preventDefault();
@@ -901,7 +980,7 @@ h2{font-family:"Nanum Myeongjo",serif;font-weight:800;color:var(--head);font-siz
 .mapb{border:.3mm solid #cfd3cc;border-radius:2mm;padding:1.5mm;background:#fff}
 .mapb svg{display:block;width:100%;height:auto}
 svg .floor{fill:#fff;stroke:#2a2f2b}svg .zone{fill:#eef0ec;stroke:#a9aea7}svg .zl{fill:#6a706a;font-family:sans-serif;font-weight:600}
-svg .wall{fill:#2a2f2b}svg .door{fill:var(--deco)}svg .door.exit{fill:#8a6a4a}svg .dl{fill:#2a2f2b;font-weight:700;font-family:sans-serif}svg .tx{fill:#6a706a;font-family:sans-serif}
+svg .wall{fill:#2a2f2b}svg .door{fill:var(--deco)}svg .door.exit{fill:#9aa29e}svg .dl{fill:#2a2f2b;font-weight:700;font-family:sans-serif}svg .tx{fill:#6a706a;font-family:sans-serif}
 svg .hold{fill:#fff;stroke:#a9aea7}svg .hold.has{stroke:#2a2f2b;fill:#eef0ec}svg .hold.hang{fill:#d6dbd6;stroke:none}svg .hold.hang.has{fill:#9dbaa8}svg .route{stroke:var(--deco);opacity:.8;stroke-linecap:round}svg .arw{fill:var(--deco)}
 svg .badge circle{fill:var(--head)}svg .badge text{fill:#fff;font-weight:700;font-family:sans-serif}
 .where{display:flex;align-items:center;gap:2.2mm;justify-content:center;margin:2.6mm 0 0;font-size:.95em}
@@ -1123,7 +1202,10 @@ function wire(){
       if (k === 'qr-sheet') return openSheet('qr');
       if (k === 'design'){ if (S.dirty) toast('쓰던 내용은 이 기기에 남아 있어요'); return DG.openSangju('design'); }
       if (k === 'undo') return undo();
-      if (k === 'multi'){ S.multi = !S.multi; return drawMulti(); }
+      if (k === 'multi'){ S.multi = !S.multi; a.setAttribute('aria-expanded', S.multi); return drawMulti(); }
+      if (k === 'deco'){ S.decoOpen = !S.decoOpen; a.setAttribute('aria-expanded', S.decoOpen); const dd = root.querySelector('.dt-deco'); if (dd) dd.classList.toggle('open', S.decoOpen); return; }
+      if (k === 'place-stop'){ S.place = null; return drawMap(); }
+      if (k === 'tb-name'){ const l = $('#sel-lab'); if (l){ l.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => l.focus(), 250); } return; }
       if (k === 'multi-go') return multiGo();
       if (k === 'auto') return autoOrder();
       if (k === 'pick'){ S.pick = []; S.sel = null; drawMap(); drawSel(); drawOrder(); $('#mapbox').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
@@ -1137,6 +1219,7 @@ function wire(){
     }
     const plb = t.closest('[data-pl]'); if (plb) return plClick(plb);
     const ph = t.closest('#plmap .hit'); if (ph){ S.plSheet = { k: 'hold', h: ph.dataset.id }; return tabPlace(); }
+    const pl = t.closest('[data-place]'); if (pl){ const k = pl.dataset.place; S.place = S.place === k ? null : k; S.sel = null; S.pick = null; drawMap(); drawSel(); return; }
     const add = t.closest('[data-add]'); if (add){ addItem(add.dataset.add); if (HOLDS(add.dataset.add)) toast('놓았어요. 작품은 [작품 배치로]에서 골라도 돼요'); return; }
     const z = t.closest('[data-z]'); if (z){ const box = $('#mapbox'), v = +z.dataset.z, old = S.zoom, cxr = (box.scrollLeft + box.clientWidth / 2) / (box.scrollWidth || 1), cyr = (box.scrollTop + box.clientHeight / 2) / (box.scrollHeight || 1);
       S.zoom = v === 0 ? 1 : Math.max(1, Math.min(6, +(old * (v > 0 ? 1.5 : 1 / 1.5)).toFixed(2))); drawMap();
@@ -1176,11 +1259,12 @@ function wire(){
       const it = t.value && itemById(S.D, t.value); if (it) it.ws.push(wid); normalize(S.D, S.works); markDirty(); tabPlace(); return; }
   });
   root.addEventListener('pointerdown', onDown);
-  root.addEventListener('pointermove', onMove);
+  root.addEventListener('pointermove', e => { if (S.place) ghostMove(e); else onMove(e); });
   root.addEventListener('pointerup', onUp);
   root.addEventListener('pointercancel', () => { drag = null; });
   document.addEventListener('keydown', e => {
     if (host && !host.hidden && S.plSheet && e.key === 'Escape'){ S.plSheet = null; return tabPlace(); }
+    if (host && !host.hidden && S.tab === 'map' && S.place && e.key === 'Escape'){ S.place = null; return drawMap(); }
     if (!host || host.hidden || S.tab !== 'map' || !S.sel) return;
     const a = root.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -1263,6 +1347,40 @@ select.inp{appearance:auto}
 .radio label:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .radio input{accent-color:var(--accent)}
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 10px}
+/* 62c판: 전시대 · 벽 그리기 */
+.card.dt{display:grid;grid-template-columns:270px minmax(0,1fr);gap:24px;align-items:start}
+.dt-l{display:flex;flex-direction:column;gap:12px;position:sticky;top:64px}
+.dt-sec{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.dt-fold{border:0;background:none;padding:0;text-align:left;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:4px;min-height:28px}
+.dt-car{display:none}
+.dt-main{display:flex;flex-direction:column;gap:10px}
+.dt-big{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:18px;padding:10px 14px 10px 10px;background:var(--card);color:var(--ink);box-shadow:0 5px 16px var(--shd),0 0 0 1px var(--line);cursor:pointer;font:inherit}
+.dt-big .dt-ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--soft);display:grid;place-items:center}
+.dt-big .dt-tx{display:flex;flex-direction:column;gap:1px;min-width:0}.dt-big b{font-size:15px}.dt-big .dt-tx span{font-size:12px;color:var(--muted)}
+.dt-big.on{background:var(--accent);color:var(--on-accent);box-shadow:0 8px 18px color-mix(in srgb,var(--accent) 35%,transparent)}.dt-big.on .dt-ic{background:rgba(255,255,255,.16)}.dt-big.on .dt-tx span{color:inherit;opacity:.8}
+.dt-link{display:inline-flex;align-items:center;gap:7px;border:0;background:none;color:var(--accent);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;padding:4px 2px;align-self:flex-start;min-height:32px}
+.dt-hr{height:1px;background:var(--line)}
+.dt-deco{display:flex;gap:8px;flex-wrap:wrap}
+.dt-chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 13px 7px 10px;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line);font:inherit;font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
+.dt-chip.on{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.dt-r{min-width:0;display:flex;flex-direction:column;gap:10px}
+.dt-room{gap:6px;flex-wrap:wrap}
+#map.placing{cursor:crosshair}
+#ghost{fill:color-mix(in srgb,var(--accent) 14%,transparent);stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4;pointer-events:none;vector-effect:non-scaling-stroke}
+svg .rsz{fill:#fff;stroke:var(--plhi);stroke-width:2;vector-effect:non-scaling-stroke;cursor:nwse-resize;touch-action:none}
+.placebar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:999px;padding:6px 6px 6px 16px;font-size:13.5px;white-space:nowrap;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.placebar[hidden],.mapguide[hidden],.seltb[hidden]{display:none}
+.placebar button{border:0;border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;padding:6px 13px;cursor:pointer;min-height:32px}
+.mapguide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;pointer-events:none;background:var(--card);border-radius:20px;box-shadow:0 12px 30px rgba(30,45,38,.14);padding:18px 22px;display:flex;flex-direction:column;gap:9px;font-size:14px;color:var(--ink);max-width:calc(100% - 24px)}
+.mapguide span{display:flex;gap:8px;align-items:flex-start;line-height:1.45}.mapguide i{flex:none;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:11px;font-style:normal;font-weight:800;display:grid;place-items:center;margin-top:1px}
+.seltb{position:absolute;z-index:4;display:flex;align-items:center;flex-wrap:nowrap;background:var(--card);border-radius:14px;box-shadow:0 10px 28px rgba(30,45,38,.2),0 0 0 1px var(--line);padding:3px 4px;flex-wrap:wrap;max-width:min(480px,calc(100% - 12px))}
+.seltb .tb-k{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;padding:0 8px 0 6px;color:var(--ink)}
+.seltb .tb-t{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted);padding:0 6px}
+.seltb i{width:1px;height:20px;background:var(--line);margin:0 2px}
+.seltb button{border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:var(--ink);padding:8px 10px;cursor:pointer;min-height:36px}.seltb button.red{color:var(--red)}
+.tb-n{width:58px;border:0;border-radius:8px;background:var(--soft);padding:6px 6px;font:inherit;font-size:13px;font-weight:700;color:var(--ink);text-align:center}
+@media (max-width:860px){ .card.dt{grid-template-columns:minmax(0,1fr);gap:12px} .dt-l{position:static} .dt-main{flex-direction:row;gap:6px} .dt-big{flex-direction:column;gap:4px;padding:10px 4px 9px;text-align:center;justify-content:center} .dt-big .dt-ic{width:auto;height:auto;background:none!important} .dt-big .dt-tx span{display:none} .dt-big b{font-size:12.5px} .dt-car{display:inline} .dt-deco{display:none} .dt-deco.open{display:flex} .dt-hr{display:none} }
+@container (max-width:860px){ .card.dt{grid-template-columns:minmax(0,1fr);gap:12px} .dt-l{position:static} .dt-main{flex-direction:row;gap:6px} .dt-big{flex-direction:column;gap:4px;padding:10px 4px 9px;text-align:center;justify-content:center} .dt-big .dt-ic{width:auto;height:auto;background:none!important} .dt-big .dt-tx span{display:none} .dt-big b{font-size:12.5px} .dt-car{display:inline} .dt-deco{display:none} .dt-deco.open{display:flex} .dt-hr{display:none} }
 .tl{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;min-height:34px}
 .tl:hover{border-color:var(--ink)}
 .tl[aria-expanded="true"]{background:var(--soft);border-color:var(--ink)}
@@ -1278,7 +1396,7 @@ svg .grid{stroke:var(--line)}
 svg .zone{fill:var(--soft);stroke:var(--dim);fill-opacity:.6}
 svg .zl{fill:var(--muted);font-weight:600}
 svg .wall{fill:var(--ink)}
-svg .door{fill:var(--accent)}svg .door.exit{fill:var(--wood)}
+svg .door{fill:var(--accent)}svg .door.exit{fill:color-mix(in srgb,var(--ink) 38%,var(--bg))}
 svg .dl{fill:var(--ink);font-weight:700}
 svg .tx{fill:var(--muted);font-weight:500}
 svg .hold{fill:var(--bg);stroke:var(--dim)}svg .hold.has{stroke:var(--ink);fill:var(--soft)}
