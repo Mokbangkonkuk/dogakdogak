@@ -629,6 +629,16 @@ body.tut-on .tut{box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 0 1px var(--line)}
 @keyframes tut-pulse{50%{outline-color:transparent}}
 .chip.practice{color:var(--warn);border-color:currentColor;margin-left:6px;vertical-align:middle}
 @media print{ .tut{display:none!important} }
+/* 62판: 미리보기 띠 */
+.tut.pvbar{padding:10px 12px;gap:8px;border-radius:18px}
+.pv-top{display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap;min-width:0}
+.pv-top .spacer{flex:1}
+.pv-tag{flex:none;font-size:11px;font-weight:700;color:var(--accent-ink);background:var(--accent);border-radius:999px;padding:2px 9px}
+.pv-sub{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pv-q{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.pv-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.pv-chips::-webkit-scrollbar{display:none}
+.pv-chip{flex:none;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
+.pv-chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 @media (prefers-reduced-motion: reduce){ .tut-hl{animation:none} }
 /* 학습회 삭제 (새로고침 옆) */
 .btn.del-top{color:var(--bad)}
@@ -2203,7 +2213,7 @@ function loadDemoJs(){
   });
 }
 /* 48판: 전시 상주 시간표는 sangju.js에 따로 있어요. 상주 화면을 처음 열 때만 불러와요 */
-const SANGJU_JS = 'sangju.js?v=61a';
+const SANGJU_JS = 'sangju.js?v=62b';
 let sjJsP = null;
 /* 49판: sangju.js · annae.js가 같이 쓰는 도각도각 도구 */
 function setDG(){
@@ -3555,6 +3565,21 @@ function onbScreenStops(k){
       { el: '.pl-sec.hi', t: '자리 정할 작품', b: '[자리 정하기] → 자리 고르기' },
       { el: '#plmap', t: '지도 누르기', b: '그 자리에 놓인 작품 · [빼기] · [+ 작품 걸기]', rad: 18 },
       { el: '.pl-draw', t: '전시대 · 벽 그리기', b: '전시대 · 테이블 · 벽 걸이 자리를 지도에 놓아요 · PC 권장', rad: 999 } ],
+    /* 62판: 설정 → 미리보기 (참가자 · 부원 화면) */
+    pv_apply: [
+      { el: '#v-apply section.panel[data-s]', t: '회차 고르고 신청', b: '회차 → 이름 · 학과 · 학번 · 전화번호 → [신청하기]', more: ['로그인 없이 신청 링크로 들어와요', '정원이 차면 대기 ○번 · 앞사람이 취소하면 차례대로 확정'] },
+      { el: '#mine', t: '내 신청 확인', b: '학번 + 전화번호 뒤 4자리 → 확정 · 대기', more: ['못 오게 되면 학술부장님께 연락'] } ],
+    pv_review: [
+      { el: () => document.querySelector('#v-review form') || document.querySelector('#v-review .panel'), t: '익명 만족도 조사', b: '수업이 끝나면 QR · 링크로 들어와요 · 이름 안 받아요', more: ['점수 고르기 → 하고 싶은 말 → [평가 보내기]', '한 휴대폰에서 한 번만'] } ],
+    pv_guides: [
+      { el: '#lib-q', t: '설명서 찾기', b: '이름 · 장비 · 나무로 찾아요', rad: 12 },
+      { el: () => { const t = document.querySelector('#v-guides .lib-th'); return t ? (t.closest('button, a, li, article, .card') || t) : null; }, t: '설명서 열기', b: '준비물 · 만드는 방법 · 안전 주의' } ],
+    pv_exh: [
+      { el: '#v-exhibit .exh-start', t: '출품 신청서 쓰기', b: '공지글의 출품 신청 링크로 들어와요 · 로그인 없음', rad: 12, more: ['이름 · 학번 · 기수 → 작품 제목 → 오브제마다 재료 · 크기 → 작품 설명', '마감 전까지 [수정하기] · [+ 신청서 추가]'] } ],
+    pv_sj: [
+      { el: () => sjq('#app .stack .btn.primary'), t: '내 가능한 시간 적기', b: '이름 · 학번 → 되는 시간 칸 칠하기 → [저장하기]', rad: 12, more: ['칸을 누르거나 손가락으로 쭉 끌어서 칠해요', '같은 이름 · 학번으로 다시 들어오면 고칠 수 있어요'] } ],
+    pv_sjt: [
+      { el: () => sjCard('#tName'), t: '내 시간 찾기', b: '내 이름을 적으면 맡은 시간이 위에 · 표에서는 내 칸만 또렷하게' } ],
     set: [
       { el: '[data-set="pv-apply"]', t: '학습회 신청 미리보기', b: '참가자 눈에 보이는 신청 · 만족도 조사 화면' },
       { el: '[data-set="pv-exh"]', t: '전시회 신청 미리보기', b: '부원 눈에 보이는 출품 · 상주 화면' },
@@ -5774,11 +5799,40 @@ function tutStart(mod){
   document.body.classList.remove('tut-pick');
   TUT = makeSandbox(); TUT.before = clone(D()); TUT.mod = TUT_MODS[mod] ? mod : 'guest'; TUT.makes = !!TUT_MODS[TUT.mod].makes; TUT.run = tutBuildRun(TUT.mod);
   document.body.classList.add('tut-on'); $('#tut').hidden = false; $('#pw-done').hidden = true;
-  TUT.timer = setInterval(tutTick, 400);
-  tutGo(0);
+  /* 62판: 미리보기는 옛 튜토리얼 상자 대신 '미리보기 띠 + 화면별 말풍선' (자유롭게 눌러 봐요) */
+  TUT.pv = true; TUT.pvSeen = {}; TUT.pvK = PV_SCREENS[TUT.mod][0][0];
+  pvBar(); const box = $('#tut'); box.querySelectorAll('.pv-chip').forEach(b => { b.disabled = true; });
+  withLoader(tutPrepare()).then(() => pvGo(TUT.pvK), e => banner(e.message));
+}
+const PV_SCREENS = {
+  guest: [
+    ['apply', '신청하기', async () => { await tutEnsureOpen(); await openApply(TUT.sid); }],
+    ['review', '만족도 조사', async () => { await openReview(TUT.sid); }],
+    ['guides', '작업 설명서', async () => { await openGuides(); }] ],
+  member: [
+    ['exh', '출품 신청', async () => { if (!TUT.exhId) await tutPrepExh(); if (!TUT.exhBack) TUT.exhBack = tutExhOpen(); await openExhibit(TUT.exhId); }],
+    ['sj', '상주 시간 적기', async () => { const sj = await tutSj(); if (!TUT.exhId) await tutPrepExh(); sj.peek(TUT.exhId).cfg.open = true; sj.publish(TUT.exhId); await openSangju(TUT.exhId); window.SJ.go('home'); }],
+    ['sjt', '확정 시간표', async () => { const sj = await tutSj(); if (!TUT.exhId) await tutPrepExh(); sj.publish(TUT.exhId); await openSangju(TUT.exhId); window.SJ.go('table'); }] ],
+};
+function pvBar(){
+  const box = $('#tut'), L = PV_SCREENS[TUT.mod];
+  box.classList.add('pvbar'); box.classList.remove('folded');
+  box.innerHTML = `<div class="pv-top"><span class="pv-tag">미리보기</span><b>${TUT_MODS[TUT.mod].who} 화면</b><span class="pv-sub">기록 안 남음</span><span class="spacer"></span>`
+    + `<button type="button" class="pv-q" data-t="pv-help" aria-label="이 화면 설명 보기">?</button><button type="button" class="btn sm" data-t="pv-end">끝내기</button></div>`
+    + `<div class="pv-chips" role="tablist" aria-label="미리볼 화면">${L.map(([k, t]) => `<button type="button" class="pv-chip${TUT.pvK === k ? ' on' : ''}" data-t="pv-go" data-k="${k}" role="tab" aria-selected="${TUT.pvK === k}">${t}</button>`).join('')}</div>`;
+  requestAnimationFrame(() => document.documentElement.style.setProperty('--tut-h', box.offsetHeight + 'px'));
+}
+async function pvGo(k){
+  if (!TUT || !TUT.pv) return; const it = PV_SCREENS[TUT.mod].find(x => x[0] === k); if (!it) return;
+  if (ONB.on) onbEnd(false);
+  TUT.pvK = k; pvBar();
+  try { await withLoader(it[2]()); } catch(e){ if (TUT) banner(e.message); return; }
+  if (!TUT || TUT.pvK !== k) return;
+  window.scrollTo(0, 0);
+  if (!TUT.pvSeen[k]){ TUT.pvSeen[k] = 1; await onbWait(450); if (TUT && TUT.pvK === k && !ONB.on) onbRun(onbScreenStops('pv_' + k), { finish: '확인' }); }
 }
 function tutEvent(name, val){
-  if (!TUT) return;
+  if (!TUT || TUT.pv) return;
   if (name === 'created'){
     TUT.sid = val; const at = TUT.run.findIndex(s => s.wait === 'created');
     for (let k = 1; k <= at; k++) TUT.doneSet.add(k);
@@ -5787,7 +5841,7 @@ function tutEvent(name, val){
   const st = tutStep();
   if (st.wait === name) tutDone();
 }
-function tutClose(){ if (TUT && TUT.timer) clearInterval(TUT.timer); const was = !!TUT; TUT = null; if (was) tutForgetExh(); document.documentElement.style.removeProperty('--tut-h'); tutClearHL(); document.body.classList.remove('tut-on', 'tut-pick'); $('#tut').hidden = true; $('#tut').innerHTML = ''; }
+function tutClose(){ if (ONB.on) onbEnd(false); $('#tut').classList.remove('pvbar'); if (TUT && TUT.timer) clearInterval(TUT.timer); const was = !!TUT; TUT = null; if (was) tutForgetExh(); document.documentElement.style.removeProperty('--tut-h'); tutClearHL(); document.body.classList.remove('tut-on', 'tut-pick'); $('#tut').hidden = true; $('#tut').innerHTML = ''; }
 /* 48판: 연습 전시회 · 상주 화면 상태를 지워서, 끝난 뒤에는 실제 서버 내용만 보여요 */
 function tutForgetExh(){
   Object.assign(EXA, { L: null, id: null, D: null, creating: false, open: {}, msg: '', armed: null, dropArmed: false, notice: false, poster: undefined });
@@ -5797,7 +5851,7 @@ function tutForgetExh(){
 }
 async function tutFinish(save, again){
   const s = tutSession(); const m = $('#tut-msg');
-  let note = '튜토리얼을 마쳤어요. 연습한 내용은 지웠어요.';
+  let note = TUT && TUT.pv ? '미리보기를 마쳤어요. 연습한 내용은 지웠어요.' : '튜토리얼을 마쳤어요. 연습한 내용은 지웠어요.';
   if (save && s && !TUT.autoMade){
     const sched = TUT.sched || {};
     const draft = { title: s.title, term: s.term || '', places: s.places || [], desc: s.desc || '', tools: s.tools || [], notes: s.notes || '',
@@ -5824,6 +5878,9 @@ $('#tut').addEventListener('click', e => {
   if (t === 'pick'){ return tutStart(b.dataset.mod); }
   if (t === 'pick-close'){ tutClose(); return; }
   if (!TUT) return;
+  if (t === 'pv-go') return pvGo(b.dataset.k);
+  if (t === 'pv-help'){ if (!ONB.on) onbRun(onbScreenStops('pv_' + TUT.pvK), { finish: '확인' }); return; }
+  if (t === 'pv-end') return tutFinish(false);
   if (t === 'fold'){ TUT.folded = !TUT.folded; tutRender(); return; }
   if (t === 'next') return tutGo(tutI + 1);
   if (t === 'prev') return tutGo(tutI - 1);

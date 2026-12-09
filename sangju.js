@@ -1053,35 +1053,27 @@ function tabDist(){
   if (!c.days.length){ $('#tab').innerHTML = '<div class="card"><p class="muted">[상주 설정 수정]에서 날짜를 먼저 정해 주세요.</p></div>'; return; }
   const people = prepPeople(A.responses, c.days);
   if (!S.draft && A.result){ S.draft = JSON.parse(JSON.stringify(A.result)); S.draft.saved = true; }
-  if (!S.distOpt) S.distOpt = {L: (A.result && A.result.L) || 2, mode: (A.result && A.result.mode) || 'join', seed: 1};   // 49판: 기본은 '가능하면 이어 붙이기'
-  const cmp = compareLens(c.days, people, c.k);
-  if (!cmp.some(x => String(x.L) === String(S.distOpt.L))) S.distOpt.L = cmp[0].L;
+  /* 62판: 상주는 늘 1시간 단위로 나눠요 (길이 고르기 · 접기 없음) */
+  if (!S.distOpt) S.distOpt = {L: 1, mode: (A.result && A.result.mode) || 'join', seed: 1};
+  S.distOpt.L = 1;
+  const x1 = compareLens(c.days, people, c.k).find(x => String(x.L) === '1');
   const D = S.draft;
   const stale = D ? A.responses.filter(r => r.updated > D.made).length : 0;
   const gone = D ? Object.keys(D.names || {}).filter(sid => !A.responses.some(r => r.sid === sid)).length : 0;
-  const fold = D && !S.condOpen, modeTxt = {join: '가능하면 이어 붙이기', any: '상관없이 고르게', apart: '가능하면 떨어뜨리기'}[S.distOpt.mode] || '';
-  $('#tab').innerHTML = fold ? `
-  <div class="card dcond"><div class="row"><div style="flex:1;min-width:0"><div class="muted small">나눈 조건</div><b>${esc(lenLabel(S.distOpt.L))} 단위 · ${esc(modeTxt)}</b></div><button class="btn sm ghost" onclick="SJ.cond(true)">조건 바꾸기 ▾</button></div></div>
-  <div id="dRes"></div>` : `
+  $('#tab').innerHTML = `
   <div class="card">
-    <div class="row" style="justify-content:space-between;margin:0 0 10px"><h2 style="margin:0">1. 몇 시간씩 나눌까요?</h2>${D ? '<button class="btn sm ghost" onclick="SJ.cond(false)">접기 ▴</button>' : ''}</div>
-    <p class="muted small" style="margin-top:-4px">응답 ${people.length}명 · 한 타임 ${c.k}명 기준이에요. 줄을 눌러 골라요.</p>
-    <table class="t"><thead><tr><th>타임 길이</th><th class="n">타임 수</th><th class="n">1인당 평균</th><th class="n">${c.k}명 안 되는 타임</th></tr></thead><tbody>
-    ${cmp.map(x => `<tr class="click ${String(x.L) === String(S.distOpt.L) ? 'sel' : ''}" data-len="${x.L}"><td><b>${esc(lenLabel(x.L))}</b></td><td class="n">${x.n}개</td><td class="n">${people.length ? `${x.perSlots.toFixed(1)}타임 · ${x.per.toFixed(1)}시간` : '-'}</td><td class="n" style="${x.short ? 'color:var(--red);font-weight:700' : ''}">${x.short}개</td></tr>`).join('')}
-    </tbody></table>
-    <div class="hr"></div>
-    <label class="f" for="dMode">같은 사람의 타임을</label>
+    <h2 style="margin:0 0 4px">균등하게 나누기</h2>
+    <p class="muted small" style="margin:0 0 10px">1시간 단위 · 한 타임 ${c.k}명 · 응답 ${people.length}명${x1 ? ` · 타임 ${x1.n}개${people.length ? ` · 1인당 평균 ${x1.per.toFixed(1)}시간` : ''}${x1.short ? ` · <b style="color:var(--red)">${c.k}명 안 되는 타임 ${x1.short}개</b>` : ''}` : ''}</p>
+    <label class="f" for="dMode">같은 사람의 시간을</label>
     <select class="inp" id="dMode" style="max-width:360px">
       <option value="join" ${S.distOpt.mode === 'join' ? 'selected' : ''}>가능하면 이어 붙이기 (한 번 올 때 길게)</option>
       <option value="any" ${S.distOpt.mode === 'any' ? 'selected' : ''}>상관없이 고르게만</option>
       <option value="apart" ${S.distOpt.mode === 'apart' ? 'selected' : ''}>가능하면 떨어뜨리기 (연달아 안 하게)</option>
     </select>
-    <p class="muted small">1시간 타임이면 '이어 붙이기'를 추천해요.</p>
-    <button class="btn primary block" id="dRun" ${people.length ? '' : 'disabled'}>${D ? '이 조건으로 다시 나누기' : '균등하게 나누기'}</button>
+    <button class="btn primary block" id="dRun" style="margin-top:12px" ${people.length ? '' : 'disabled'}>${D ? '다시 나누기' : '균등하게 나누기'}</button>
     ${people.length ? '' : '<p class="muted small">응답이 모이면 나눌 수 있어요.</p>'}
   </div>
   <div id="dRes"></div>`;
-  root.querySelectorAll('tr[data-len]').forEach(tr => tr.onclick = () => { S.distOpt.L = tr.dataset.len === "half" ? "half" : +tr.dataset.len; S.distOpt.mode = $('#dMode').value; tabDist(); });
   if ($('#dMode')) $('#dMode').onchange = () => S.distOpt.mode = $('#dMode').value;
   if ($('#dRun')) $('#dRun').onclick = () => {
     S.distOpt.mode = $('#dMode').value;
@@ -1091,7 +1083,7 @@ function tabDist(){
     S.draft = {L: S.distOpt.L, k: c.k, mode: S.distOpt.mode, made: Date.now(), saved: false,
       slots: slots.map((s, i) => ({date: s.date, start: s.start, end: s.end, sids: asg[i] || []})),
       names: Object.fromEntries(A.responses.map(r => [r.sid, r.name]))};
-    S.editSlot = -1; S.condOpen = false;
+    S.editSlot = -1;
     tabDist();
     toast('나눴어요. 아래에서 확인하고 수정할 수 있어요');
     setTimeout(() => $('#dRes').scrollIntoView({behavior:'smooth', block:'start'}), 50);
@@ -1274,7 +1266,7 @@ function sandbox(o){
   m.publish = exhId => {
     const e = m.ex(mem, exhId)[1]; if (e.published && e.result) return;
     const people = prepPeople(e.responses, e.cfg.days), slots = buildSlots(e.cfg.days, 2), asg = solve(slots, people, e.cfg.k, 'any', 1);
-    e.result = {L: 2, k: e.cfg.k, mode: 'any', made: Date.now(), slots: slots.map((s, i) => ({date: s.date, start: s.start, end: s.end, sids: asg[i] || []})), names: Object.fromEntries(e.responses.map(r => [r.sid, r.name]))};
+    e.result = {L: 1, k: e.cfg.k, mode: 'join', made: Date.now(), slots: slots.map((s, i) => ({date: s.date, start: s.start, end: s.end, sids: asg[i] || []})), names: Object.fromEntries(e.responses.map(r => [r.sid, r.name]))};
     e.published = true;
   };
   m.peek = exhId => m.ex(mem, exhId)[1];
