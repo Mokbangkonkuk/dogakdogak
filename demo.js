@@ -463,7 +463,7 @@ function makeCore(store, env) {
     exhStepSet(pw, exhId, patch) { auth(pw); exhFind_(exhId); const st = STEPS[exhId] = Object.assign({ chat: false, inv: [], c: {} }, STEPS[exhId] || {}); patch = patch || {};
       if (patch.c && typeof patch.c === 'object') Object.keys(patch.c).forEach(k => { if (/^[a-z_]{1,12}$/.test(k)) st.c[k] = !!patch.c[k]; });
       if ('chat' in patch) st.chat = !!patch.chat; if (Array.isArray(patch.inv)) st.inv = patch.inv.map(String).slice(0, 300); if (Array.isArray(patch.grp)) st.grp = patch.grp.map(String).slice(0, 300);
-      if (patch.sched && typeof patch.sched === 'object') st.sched = { days: (patch.sched.days || []).filter(x => x && /^\d{4}-\d\d-\d\d$/.test(x.d)).map(x => ({ d: x.d, o: x.o || '11:00', c: x.c || '18:00' })).sort((a, b) => a.d < b.d ? -1 : 1), place: String(patch.sched.place || '') };
+      if (patch.sched && typeof patch.sched === 'object') st.sched = { days: (patch.sched.days || []).filter(x => x && /^\d{4}-\d\d-\d\d$/.test(x.d)).map(x => ({ d: x.d, o: x.o || '11:00', c: x.c || '18:00' })).sort((a, b) => a.d < b.d ? -1 : 1), place: String(patch.sched.place || ''), ev: patch.sched.ev && /^\d{4}-\d\d-\d\d$/.test(patch.sched.ev.d) ? { d: patch.sched.ev.d, o: patch.sched.ev.o || '17:00', c: patch.sched.ev.c || '', p: String(patch.sched.ev.p || '') } : null };
       return st; },
     /* 50판: 이 사람만 수정 열기 · 임원진 기획서 직접 추가 (서버 Annae.gs와 같아요) */
     exhPassList(pw, exhId) { auth(pw); const m = PASS[exhId] || {}; const t = Date.now(); Object.keys(m).forEach(k => { if (!(m[k] > t)) delete m[k]; }); return { pass: Object.assign({}, m) }; },

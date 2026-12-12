@@ -196,9 +196,9 @@ function ics(){
   const u = (day, hm) => { const [y, m, dd] = day.split('-').map(Number), [h, mi] = (hm || '00:00').split(':').map(Number); return new Date(Date.UTC(y, m - 1, dd, h - 9, mi)).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); };
   const e = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const ev = (start, end, sum, i) => ['BEGIN:VEVENT', `UID:${(d.ex.id || 'mokbang')}-${i}@mokbangkonkuk.github.io`, `DTSTAMP:${stamp}`, `DTSTART:${start}`, `DTEND:${end}`, `SUMMARY:${e(sum)}`, loc ? `LOCATION:${e(loc)}` : '', `URL:${location.href.split('&pv')[0]}`, 'END:VEVENT'].filter(Boolean).join('\r\n');
+  const ev = (start, end, sum, i, where) => ['BEGIN:VEVENT', `UID:${(d.ex.id || 'mokbang')}-${i}@mokbangkonkuk.github.io`, `DTSTAMP:${stamp}`, `DTSTART:${start}`, `DTEND:${end}`, `SUMMARY:${e(sum)}`, (where || loc) ? `LOCATION:${e(where || loc)}` : '', `URL:${location.href.split('&pv')[0]}`, 'END:VEVENT'].filter(Boolean).join('\r\n');
   const list = iv.days.map((x, i) => ev(u(x.d, x.o || '10:00'), u(x.d, x.c || x.o || '18:00'), `${title} 전시 (목방)`, i));
-  if (iv.ev && iv.ev.d) list.push(ev(u(iv.ev.d, iv.ev.o || '17:00'), u(iv.ev.d, iv.ev.c || iv.ev.o || '19:00'), `${title} ${iv.ev.t || '발표회'} (목방)`, 'ev'));
+  if (iv.ev && iv.ev.d) list.push(ev(u(iv.ev.d, iv.ev.o || '17:00'), u(iv.ev.d, iv.ev.c || iv.ev.o || '19:00'), `${title} ${iv.ev.t || '발표회'} (목방)`, 'ev', iv.ev.p));
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mokbang//dogakdogak//KO', 'CALSCALE:GREGORIAN', ...list, 'END:VCALENDAR'].join('\r\n');
 }
 
@@ -218,8 +218,8 @@ function render(){
   staff.forEach((x, i) => { if (i && x[0] && staff[i - 1][0] === x[0]) x.same = 1; });
   const titles = (d.titles || []).filter(Boolean), mq = (d.mapq || '').trim(), q = encodeURIComponent(mq);
   const when = range(days) || (d.dates || '').split('\n')[0];
-  const hours = days.map(x => { const p = pd(x.d), e = ev && ev.d === x.d; return `<li><span>${p.m}월 ${p.d}일 (${WD[p.w]})${e ? `<small>${esc(ev.t || '발표회')} ${esc(ev.o)}${ev.c ? ' – ' + esc(ev.c) : ''}</small>` : ''}</span><span>${esc(x.o)}${x.c ? ' – ' + esc(x.c) : ''}</span></li>`; }).join('')
-    + (ev && !days.some(x => x.d === ev.d) ? (() => { const p = pd(ev.d); return `<li><span>${p.m}월 ${p.d}일 (${WD[p.w]}) · ${esc(ev.t || '발표회')}</span><span>${esc(ev.o)}${ev.c ? ' – ' + esc(ev.c) : ''}</span></li>`; })() : '');
+  const hours = days.map(x => { const p = pd(x.d), e = ev && ev.d === x.d; return `<li><span>${p.m}월 ${p.d}일 (${WD[p.w]})${e ? `<small>${esc(ev.t || '발표회')} ${esc(ev.o)}${ev.c ? ' – ' + esc(ev.c) : ''}${ev.p ? ' · ' + esc(ev.p) : ''}</small>` : ''}</span><span>${esc(x.o)}${x.c ? ' – ' + esc(x.c) : ''}</span></li>`; }).join('')
+    + (ev && !days.some(x => x.d === ev.d) ? (() => { const p = pd(ev.d); return `<li><span>${p.m}월 ${p.d}일 (${WD[p.w]}) · ${esc(ev.t || '발표회')}${ev.p ? `<small>${esc(ev.p)}</small>` : ''}</span><span>${esc(ev.o)}${ev.c ? ' – ' + esc(ev.c) : ''}</span></li>`; })() : '');
   $('#app').innerHTML = `
   <section class="cover">
     <div class="k">${esc(label)}</div><span class="ln"></span>

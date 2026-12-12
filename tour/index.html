@@ -299,7 +299,8 @@ function render(){
   const used = new Set();
   const stops = g.order.map((id, i) => { const it = itemById(D, id); if (!it) return null; const ws = (it.ws || []).map(x => wmap[x]).filter(Boolean); ws.forEach(w => used.add(w.id)); return { id, n: i + 1, it, ws }; }).filter(Boolean);
   const others = (d.works || []).filter(w => !used.has(w.id));
-  const dates = (g.dates || '').trim(), place = (g.place || '').trim(), notes = (g.notes || '').split('\n').map(s => s.trim()).filter(Boolean);
+  const dl = (g.dates || '').trim().split('\n'), evl = dl.filter(l => /^발표회 /.test(l)).map(l => l.replace(/^발표회 /, ''));   // 62g판: 발표회 줄은 따로
+  const dates = dl.filter(l => !/^발표회 /.test(l)).join('\n').trim(), place = (g.place || '').trim(), notes = (g.notes || '').split('\n').map(s => s.trim()).filter(Boolean);
   // 49판: [관람객 화면]에 체크한 글만 와요 (축사 · 임원진 · 찾아오시는 길은 리플렛과 초대장에). 예전 '전시 소개글'도 읽어요
   const secs = (Array.isArray(g.sections) ? g.sections : (g.intro ? [{ t: '전시 소개', b: g.intro, at: 'pre' }] : [])).filter(x => x.tour !== false && (x.b || '').trim());
   // 50판: '목방은 어떤 동아리인가요?'는 표지 바로 아래에 접어 두고, 누르면 펼쳐져요 (인스타그램 링크 함께)
@@ -316,7 +317,7 @@ function render(){
   <div class="hero">
     ${t && t.title ? `<h1 class="sr">${esc(title)}</h1><img class="ti" data-img="${esc(t.title)}" alt="${esc(title)}" style="width:${t.titleW || 72}%"><div class="k alt" hidden>${esc(label)}</div>` : `<div class="k">${esc(label)}</div><h1>${esc(title)}</h1>`}
     ${g.sub && !(t && t.title) ? `<div class="sub">${esc(g.sub)}</div>` : ''}<span class="ac"></span>
-    ${dates || place || insta ? `<dl class="info">${dates ? `<dt>일정</dt><dd>${esc(dates)}</dd>` : ''}${place ? `<dt>장소</dt><dd>${esc(place)}</dd>` : ''}${insta ? `<dt>목방</dt><dd><a class="ig" href="https://www.instagram.com/${encodeURIComponent(insta)}/" target="_blank" rel="noopener">@${esc(insta)}</a></dd>` : ''}</dl>` : ''}
+    ${dates || place || insta ? `<dl class="info">${dates ? `<dt>일정</dt><dd>${esc(dates)}</dd>` : ''}${place ? `<dt>장소</dt><dd>${esc(place)}</dd>` : ''}${evl.length ? `<dt>발표회</dt><dd>${esc(evl.join('\n'))}</dd>` : ''}${insta ? `<dt>목방</dt><dd><a class="ig" href="https://www.instagram.com/${encodeURIComponent(insta)}/" target="_blank" rel="noopener">@${esc(insta)}</a></dd>` : ''}</dl>` : ''}
   </div>
   ${club ? `<details class="club" id="club"><summary><span>${esc(club.t)}</span><em class="tg" aria-hidden="true"></em></summary>
     <div class="intro">${club.b.trim().split(/\n\s*\n/).map(p => `<p>${esc(p.trim())}</p>`).join('')}</div></details>` : ''}

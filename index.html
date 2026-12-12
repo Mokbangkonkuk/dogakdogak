@@ -2213,7 +2213,7 @@ function loadDemoJs(){
   });
 }
 /* 48판: 전시 상주 시간표는 sangju.js에 따로 있어요. 상주 화면을 처음 열 때만 불러와요 */
-const SANGJU_JS = 'sangju.js?v=62b';
+const SANGJU_JS = 'sangju.js?v=62g';
 let sjJsP = null;
 /* 49판: sangju.js · annae.js가 같이 쓰는 도각도각 도구 */
 function setDG(){
@@ -2252,7 +2252,7 @@ async function openSangjuAdmin(tab){
   catch(e){ show('exh'); EXA.msg = e.message; EXA.msgCls = 'err'; renderExhAdmin(); }
 }
 /* 49판: 전시 관람 안내(입구 QR 페이지 tour/)를 만드는 화면은 annae.js에 따로 있어요. 처음 열 때만 불러와요 */
-const ANNAE_JS = 'annae.js?v=62f';
+const ANNAE_JS = 'annae.js?v=62g';
 let anJsP = null;
 function loadAnnae(){
   if (window.dgAnnae) return Promise.resolve();
@@ -3265,9 +3265,14 @@ function schedBoxHTML(){
     <div class="sc-range"><input type="time" id="sc-o" value="${f ? f.o : '11:00'}" aria-label="여는 시간"><span class="hint">–</span><input type="time" id="sc-c" value="${f ? f.c : '18:00'}" aria-label="닫는 시간"><button type="button" class="btn sm" data-xa="sc-fill">이 기간으로 채우기</button></div>
     ${days.length ? `<div class="sc-days">${days.map((x, i) => `<div class="sc-row"><span class="sc-d">${esc(fmtShort(x.d))}</span><input type="time" data-sc="${i}" data-k="o" value="${esc(x.o)}" aria-label="${esc(fmtShort(x.d))} 여는 시간"><span class="hint">–</span><input type="time" data-sc="${i}" data-k="c" value="${esc(x.c)}" aria-label="${esc(fmtShort(x.d))} 닫는 시간"><button type="button" class="btn sm ghost" data-xa="sc-del" data-i="${i}" aria-label="${esc(fmtShort(x.d))} 빼기">×</button></div>`).join('')}</div>
       <p class="hint" style="margin:0">하루만 시간이 다르면 그 날 시간만 바꿔요.</p>` : '<p class="hint" style="margin:0">기간과 시간을 정하고 [이 기간으로 채우기]를 눌러 주세요.</p>'}</div>
-  <div class="field"><label for="sc-place">장소</label><input type="text" id="sc-place" maxlength="100" value="${esc(sc.place || '')}" placeholder="예: 건국대학교 제1학생회관 2층 대회의실"></div>`;
+  <div class="field"><label for="sc-place">장소</label><input type="text" id="sc-place" maxlength="100" value="${esc(sc.place || '')}" placeholder="예: 건국대학교 제1학생회관 2층 대회의실"></div>
+  <div class="field"><div class="lbl">발표회 <span class="hint">초대장 · 안내 화면 · 리플렛 · 상주 시간표에 같이 들어가요 · 없으면 비워 두기</span></div>
+    <div class="sc-range"><input type="date" id="sc-ev-d" value="${esc((sc.ev || {}).d || '')}" aria-label="발표회 날짜"><input type="time" id="sc-ev-o" value="${esc((sc.ev || {}).o || '17:00')}" aria-label="발표회 시작"><span class="hint">–</span><input type="time" id="sc-ev-c" value="${esc((sc.ev || {}).c || '')}" aria-label="발표회 끝"></div>
+    <input type="text" id="sc-ev-p" maxlength="100" value="${esc((sc.ev || {}).p || '')}" placeholder="발표회 장소 · 예: 새천년관 대공연장" style="margin-top:6px"></div>`;
 }
-function schedRead(){ const sc = EXA.sd; if (!sc) return null; document.querySelectorAll('#sc-box [data-sc]').forEach(el => { const d = sc.days[+el.dataset.sc]; if (d && /^\d\d:\d\d$/.test(el.value)) d[el.dataset.k] = el.value; }); const pl = $('#sc-place'); if (pl) sc.place = pl.value.trim(); return sc; }
+function schedRead(){ const sc = EXA.sd; if (!sc) return null; document.querySelectorAll('#sc-box [data-sc]').forEach(el => { const d = sc.days[+el.dataset.sc]; if (d && /^\d\d:\d\d$/.test(el.value)) d[el.dataset.k] = el.value; }); const pl = $('#sc-place'); if (pl) sc.place = pl.value.trim();
+  const ed = $('#sc-ev-d'); if (ed){ const d = ed.value; sc.ev = d ? { d, o: ($('#sc-ev-o') || {}).value || '17:00', c: ($('#sc-ev-c') || {}).value || '', p: (($('#sc-ev-p') || {}).value || '').trim() } : null; }
+  return sc; }
 function schedFill(){
   schedRead(); const a = ($('#sc-from') || {}).value, z = ($('#sc-to') || {}).value || a, o = ($('#sc-o') || {}).value || '11:00', c = ($('#sc-c') || {}).value || '18:00';
   if (!a) return '시작 날짜를 골라 주세요.'; if (z < a) return '끝 날짜가 시작 날짜보다 빨라요.';
@@ -3277,7 +3282,7 @@ function schedFill(){
 }
 async function schedSave(id){
   const sc = EXA.sd; if (!sc || !id) return;
-  const clean = { days: sc.days.filter(x => x.d).map(x => ({ d: x.d, o: x.o, c: x.c })), place: sc.place || '' };
+  const clean = { days: sc.days.filter(x => x.d).map(x => ({ d: x.d, o: x.o, c: x.c })), place: sc.place || '', ev: sc.ev && sc.ev.d ? sc.ev : null };
   try { const st = await api('exhStepSet', S.pw, id, { sched: clean }); if (EXA.steps && EXA.steps.id === id) EXA.steps.sched = st && st.sched || clean; else EXA.steps = Object.assign({ id, chat: false, inv: [], c: {} }, st || {}, { id }); EXA.stepsFor = id; }
   catch(e){ if (/알 수 없는 요청/.test(e.message)){ try { const k = 'dg_xs_' + id, o = JSON.parse(localStorage.getItem(k) || '{}'); o.sched = clean; localStorage.setItem(k, JSON.stringify(o)); } catch(x){} if (EXA.steps && EXA.steps.id === id) EXA.steps.sched = clean; } else throw e; }
 }
@@ -3308,7 +3313,7 @@ function exhCreateHTML(){
     body = `<div class="exc-doc">
       ${row(0, '전시회 이름', d.title ? `<b>${esc(d.title)}</b>` : '<span class="hint">이름 없음</span>')}
       ${row(1, '출품 신청', `${d.open ? '지금부터 받기' : '나중에 열기'}${d.closeAt ? ` · ${esc(fmtDT(d.closeAt))} 마감` : ' · 마감 예약 없음'}`)}
-      ${row(2, '전시 일정', EXA.sd && EXA.sd.days.length ? `<span class="exc-note">${esc(schedText(EXA.sd))}</span>${EXA.sd.place ? `<br><span class="hint">${esc(EXA.sd.place)}</span>` : ''}` : '<span class="hint">아직 없음 · 나중에 [전시회 수정]에서 정해도 돼요</span>')}
+      ${row(2, '전시 일정', EXA.sd && EXA.sd.days.length ? `<span class="exc-note">${esc(schedText(EXA.sd))}</span>${EXA.sd.place ? `<br><span class="hint">${esc(EXA.sd.place)}</span>` : ''}${EXA.sd.ev && EXA.sd.ev.d ? `<br><span class="exc-note">발표회 ${esc(fmtShort(EXA.sd.ev.d))} ${esc(EXA.sd.ev.o)}${EXA.sd.ev.c ? ' – ' + esc(EXA.sd.ev.c) : ''}${EXA.sd.ev.p ? ' · ' + esc(EXA.sd.ev.p) : ''}</span>` : ''}` : '<span class="hint">아직 없음 · 나중에 [전시회 수정]에서 정해도 돼요</span>')}
       ${row(3, '안내 문구', d.note ? `<span class="exc-note">${esc(d.note)}</span>` : '<span class="hint">없음</span>')}
       ${row(4, '포스터', pid ? `<figure class="exh-pfig exc-pfig">${phImg(pid, '전시회 포스터')}</figure>` : '<span class="hint">없음</span>')}</div>
       <p class="hint" style="margin:0">만들면 이 전시회 출품이 쌓일 구글 시트 파일이 따로 생겨요.</p>`; }

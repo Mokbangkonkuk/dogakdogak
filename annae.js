@@ -54,7 +54,7 @@ const K = {
   table: { name: '긴 테이블', w: 180, h: 60, holds: true, hint: '작품 여러 점 · 크기 직접' },
   hang:  { name: '벽 걸이 자리', w: 200, h: 10, holds: true, hint: '벽에 거는 작품 · 여러 점' },
   floor: { name: '바닥 자리', w: 80, h: 80, holds: true, one: true, hint: '바닥에 놓는 작품 · 한 점' },
-  wall:  { name: '입간판', w: 100, h: 8, fixed: true, hint: '가로 100 cm · A0보다 조금 크게' },
+  wall:  { name: '입간판', w: 140, h: 8, fixed: true, hint: '가로 140 cm · 크기 고정' },
   tv:    { name: 'TV', w: 120, h: 10, hint: '포스터를 보여 주는 TV · 지도에 표시만' },
   door:  { name: '입구', w: 120, h: 20 },
   exit:  { name: '출구', w: 120, h: 20 },
@@ -179,7 +179,7 @@ function fromServer(g, title){
   d.grp = Array.isArray(d.grp) ? d.grp.map(String) : [];
   d.leafMode = ['auto', 'one', 'two'].includes(d.leafMode) ? d.leafMode : 'auto';   // 50판: 리플렛 작품 표를 몇 칸에   // 단체작품: 리플렛 이름 칸에 '단체작품'만
   d.sections = fixSections(d.sections);
-  d.inv = Object.assign(defaultInv(title), (g && g.inv) || {}); d.inv.ev = null;   // 발표회는 다른 곳에서 해서 초대장에 안 넣어요
+  d.inv = Object.assign(defaultInv(title), (g && g.inv) || {});   // 62g판: 발표회는 [전시회 수정] → 전시 일정의 발표회 줄에서 가져와요
   d.way = WAY; d.mapq = MAPQ; if (!d.place) d.place = PLACE;
   delete d.intro;
   return d;
@@ -194,6 +194,9 @@ const inviteUrl = () => DG.SITE + 'invite/?s=' + encodeURIComponent(X.exhId);
 /* 작품이 있는 전시대만 순서에 넣고, 빠진 전시대는 맨 뒤에 붙여요 */
 function normalize(D, works){
   const ok = new Set((works || []).map(w => w.id)), taken = new Set();
+  // 62g판: 입간판은 140 cm 고정 — 100 cm로 놓아 둔 것도 140으로 (가운데 그대로)
+  D.map.items.forEach(it => { if (it.k !== 'wall') return; const L = Math.max(it.w, it.h); if (L !== 100) return; const v = it.h > it.w;
+    if (v){ it.y -= 20; it.h = 140; } else { it.x -= 20; it.w = 140; } });
   D.map.items.forEach(it => { if (HOLDS(it.k)){ it.ws = (it.ws || []).filter(id => ok.has(id) && !taken.has(id)); it.ws.forEach(id => taken.add(id)); } else delete it.ws; });
   const holders = new Set(D.map.items.filter(it => it.ws && it.ws.length).map(it => it.id));
   const seen = new Set();
@@ -340,10 +343,14 @@ function schedKo(sc){
   const g = []; sc.days.forEach(x => { const k = kd(x.d), l = g[g.length - 1]; if (l && l.o === x.o && l.c === x.c && k.t - l.b.t === 86400000) l.b = k; else g.push({ a: k, b: k, o: x.o, c: x.c }); });
   return g.map(x => `${x.a.m}월 ${x.a.d}일(${x.a.w})${x.b.t !== x.a.t ? ` – ${x.b.m !== x.a.m ? x.b.m + '월 ' : ''}${x.b.d}일(${x.b.w})` : ''} ${x.o} – ${x.c}`).join('\n');
 }
+const datesPlace = D => { const L = String(D.dates || '').split('\n'), ev = L.filter(l => /^발표회 /.test(l)); return [L.filter(l => !/^발표회 /.test(l)).join('\n'), D.place, ev.join('\n')].filter(Boolean).join('\n'); };
+function evKo(e){ const t = new Date(e.d + 'T00:00:00'); return `발표회 ${t.getMonth() + 1}월 ${t.getDate()}일(${WDK[t.getDay()]}) ${e.o}${e.c ? ' – ' + e.c : ''}${e.p ? ' · ' + e.p : ''}`; }
 function applySched(){
   const sc = S.sched; if (!sc || !S.D || S.schedFor !== X.exhId) return false;
-  const days = sc.days.map(x => ({ d: x.d, o: x.o, c: x.c })), txt = schedKo(sc); let ch = false;
+  const days = sc.days.map(x => ({ d: x.d, o: x.o, c: x.c })), txt = schedKo(sc) + (sc.ev ? '\n' + evKo(sc.ev) : ''); let ch = false;
   if (JSON.stringify(S.D.inv.days) !== JSON.stringify(days)){ S.D.inv.days = days; ch = true; }
+  const ev = sc.ev ? { d: sc.ev.d, o: sc.ev.o, c: sc.ev.c || '', t: '발표회', p: sc.ev.p || '' } : null;
+  if (JSON.stringify(S.D.inv.ev || null) !== JSON.stringify(ev)){ S.D.inv.ev = ev; ch = true; }
   if ((S.D.dates || '') !== txt){ S.D.dates = txt; ch = true; }
   if (sc.place && S.D.place !== sc.place){ S.D.place = sc.place; ch = true; }
   if (ch){ S.dirty = JSON.stringify(S.D) !== savedJSON(); S.schedCh = S.dirty; }
@@ -441,7 +448,7 @@ function coverHTML(){
   return `<div class="cov${t ? ' pos' : ''}" style="${st}">
     <div class="covk" style="${t ? `color:${esc(t.muted)}` : ''}">${esc(D.label)}</div>
     ${t && t.title ? `<img class="covti" data-ph="${esc(t.title)}" alt="${esc(X.ex.title)}">` : `<div class="covt">${esc(X.ex.title)}</div>${D.sub ? `<div class="covs">${esc(D.sub)}</div>` : ''}`}
-    <div class="covd" style="${t ? `color:${esc(t.muted)}` : ''}">${esc([D.dates, D.place].filter(Boolean).join('\n'))}</div></div>`;
+    <div class="covd" style="${t ? `color:${esc(t.muted)}` : ''}">${esc(datesPlace(D))}</div></div>`;
 }
 function loadCoverImg(){ $$('img[data-ph]:not([src])').forEach(im => photo(im.dataset.ph).then(src => { if (src) im.src = src; else im.remove(); })); }
 /* 50판: 작품이 많아 리플렛 작품 표가 두 칸으로 늘어나면 회장 · 동문 축사가 바깥쪽 첫 칸에 함께 들어가요 */
@@ -541,7 +548,7 @@ const TICO = {
   row: '<rect x="2" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/>' };
 const tico = (k, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 22 22" aria-hidden="true">${TICO[k]}</svg>`;
 const MAIN_T = ['stand', 'table', 'hang', 'floor'], DECO_T = ['wall', 'tv', 'door', 'exit', 'text', 'zone'];
-const SIZE_TXT = { stand: '39.5 × 39.5 cm', wall: '가로 100 cm' };
+const SIZE_TXT = { stand: '39.5 × 39.5 cm', wall: '가로 140 cm' };
 function tabMap(){
   const D = S.D, M = D.map;
   $('#tab').innerHTML = `
@@ -1101,7 +1108,7 @@ td.who{width:22mm}td.mt{width:23mm;color:#3e443f}
   </div>
   <div class="pn cover">${pat ? `<img class="pat" src="${pat}" alt="">` : ''}<div class="in">
     ${ti ? `<img class="ti" src="${ti}" alt="${esc(title)}">` : `<div class="tt">${esc(title)}</div>${D.sub ? `<div class="sb">${esc(D.sub)}</div>` : ''}`}
-    <div class="ft">${D.dates || D.place ? `<div class="d">${esc([D.dates, D.place].filter(Boolean).join('\n'))}</div>` : ''}${D.label ? `<div class="l">${esc(D.label)}</div>` : ''}</div></div></div>
+    <div class="ft">${D.dates || D.place ? `<div class="d">${esc(datesPlace(D))}</div>` : ''}${D.label ? `<div class="l">${esc(D.label)}</div>` : ''}</div></div></div>
   <span class="tick" style="left:99mm;top:0"></span><span class="tick" style="left:198mm;top:0"></span><span class="tick" style="left:99mm;bottom:0"></span><span class="tick" style="left:198mm;bottom:0"></span>
 </div>
 <div class="cap">안쪽 면 (2쪽) · 양면 인쇄는 짧은 쪽으로 넘기기</div>
@@ -1245,7 +1252,7 @@ function wire(){
         if (days.some(x => !x.d || !x.o || !x.c)) return toast('날짜 · 시간을 다시 확인해 주세요');
         if (!DG.saveSched) return toast('일정 저장을 못 하는 판이에요');
         a.disabled = true;
-        DG.saveSched(X.exhId, { days, place: E.place || '' }).then(sc => { S.sched = sc; S.schedFor = X.exhId; S.schedEd = null; applySched(); drawTab(); drawStatus(); toast('일정 수정 완료 · 아래 [저장하기]로 안내서에도 반영돼요'); })
+        DG.saveSched(X.exhId, { days, place: E.place || '', ev: (S.sched && S.sched.ev) || null }).then(sc => { S.sched = sc; S.schedFor = X.exhId; S.schedEd = null; applySched(); drawTab(); drawStatus(); toast('일정 수정 완료 · 아래 [저장하기]로 안내서에도 반영돼요'); })
           .catch(e => { a.disabled = false; toast(e.message); });
         return; }
       if (k === 'pc-ok'){ try { localStorage.setItem('dg_ga_pc', '1'); } catch(e){} return drawStatus(); }
