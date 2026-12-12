@@ -56,6 +56,7 @@ const K = {
   floor: { name: '바닥 자리', w: 80, h: 80, holds: true, one: true, hint: '바닥에 놓는 작품 · 한 점' },
   wall:  { name: '입간판', w: 91, h: 8, fixed: true, hint: '가로 91 cm · 우리만 봐요' },
   cloth: { name: '천', w: 180, h: 6, hint: '안내서엔 벽으로 보여요 · 길이 직접' },   // 62l판
+  custom: { name: '직접 넣기', w: 120, h: 80, holds: true, hint: '거울 · 포토존처럼 이름을 직접 · 작품도 올려요' },   // 62m판
   tv:    { name: 'TV', w: 120, h: 10, hint: '포스터를 보여 주는 TV · 지도에 표시만' },
   door:  { name: '입구', w: 120, h: 20 },
   exit:  { name: '출구', w: 120, h: 20 },
@@ -221,6 +222,10 @@ function whereIs(D, wid){ return D.map.items.find(it => (it.ws || []).includes(w
 
 /* ---------- 지도 그리기 (tour/index.html의 drawMap과 같은 모양) ----------
    단위는 cm예요. o: { sel, pick(Set), focus, editor, minHit(cm) } */
+const CIC = {   // 62n판: 직접 넣기 아이콘 (이름 보고 자동)
+  cam: '<path d="M3 7.5h3.5l1.6-2.5h5.8l1.6 2.5H19a1 1 0 0 1 1 1V17a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="11" cy="12.5" r="3.4"/>',
+  mirror: '<ellipse cx="11" cy="9.5" rx="5.5" ry="7"/><path d="M11 16.5v3.5M7.5 20h7M8.6 7.2l2.6-2.4"/>',
+  star: '<path d="M11 3.5l2.2 4.6 5 .6-3.7 3.4 1 5L11 14.6 6.5 17.1l1-5L3.8 8.7l5-.6z"/>' };
 function mapSVG(D, o){
   o = o || {};
   const M = D.map, W = M.W, H = M.H, U = Math.max(W, H), pad = U * 0.05, BR = U / 40;
@@ -238,6 +243,14 @@ function mapSVG(D, o){
   layer('cloth').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="${o.guest ? 'wall' : 'cloth'}"/>`; });
   layer('tv').forEach(it => { const vert = it.h > it.w, fs = BR * 0.7;   // 62d판: 포스터 보여 주는 TV (표시만)
     s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.2}" class="tv"/><text x="${vert ? it.x + it.w + fs * 0.4 : cx(it)}" y="${vert ? cy(it) + fs * 0.35 : it.y + it.h + fs * 1.05}" text-anchor="${vert ? 'start' : 'middle'}" class="dl" font-size="${fs}">${esc(it.lab || 'TV')}</text></g>`; });
+  // 62n판: 직접 넣기 = 말랑 카드 (테두리 없이 연한 색 · 이름 따라 아이콘) · 작품도 올릴 수 있어요
+  layer('custom').forEach(it => { const lab = it.lab || '꾸밈', has = it.ws && it.ws.length, ic = /포토|사진|카메라/.test(lab) ? 'cam' : /거울/.test(lab) ? 'mirror' : 'star';
+    let fs = Math.max(BR * 0.45, Math.min(BR * 0.9, it.h * 0.34, it.w / Math.max(2, lab.length * 1.1))); const big = it.h >= BR * 1.8 && it.w >= BR * 2, is = Math.min(BR * 1.1, it.h * 0.3, it.w * 0.4); 
+    if (big) fs = Math.min(fs, it.h * 0.24);
+    const tx = cx(it), ty = big ? cy(it) + is * 0.5 + fs * 0.55 : cy(it) + fs * 0.36;
+    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.28}" class="cust${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}"/>`
+      + (big ? `<g transform="translate(${tx - is / 2} ${cy(it) - is * 0.75}) scale(${is / 22})" class="cic">${CIC[ic]}</g>` : '')
+      + `<text x="${tx}" y="${ty}" text-anchor="middle" class="cl" font-size="${fs}">${esc(lab)}</text>`; });
   ['door', 'exit'].forEach(k => layer(k).forEach(it => {
     const lab = it.lab || K[k].name, vert = it.h > it.w, fs = BR * 0.85;
     const tx = vert ? (it.x + it.w / 2 > W / 2 ? it.x - fs * 0.5 : it.x + it.w + fs * 0.5) : cx(it), ty = vert ? cy(it) + fs * 0.35 : (it.y + it.h / 2 > H / 2 ? it.y - fs * 0.45 : it.y + it.h + fs * 1.05);
@@ -245,8 +258,9 @@ function mapSVG(D, o){
     s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="door ${k}"/><text x="${tx}" y="${ty}" text-anchor="${anchor}" class="dl" font-size="${fs}">${esc(lab)}</text></g>`;
   }));
   layer('text').forEach(it => { s += `<text data-g="${it.id}" x="${cx(it)}" y="${cy(it) + it.h * 0.22}" text-anchor="middle" class="tx" font-size="${it.h * 0.62}">${esc(it.lab || '글씨')}</text>`; });
-  items.filter(it => HOLDS(it.k)).forEach(it => {
+  items.filter(it => HOLDS(it.k) && it.k !== 'custom').forEach(it => {
     const n = numOf(D, it.id), has = it.ws && it.ws.length;
+    if (it.k === 'floor'){ s += `<ellipse data-g="${it.id}" cx="${cx(it)}" cy="${cy(it)}" rx="${it.w / 2}" ry="${it.h / 2}" class="hold floor${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"/>`; if (!has) s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${BR * 0.13}" class="fdot"/>`; return; }   // 62n판: 바닥 자리 = 점선 동그라미
     s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * (it.k === 'hang' ? 0.5 : 0.08)}" class="hold${it.k === 'hang' ? ' hang' : it.k === 'floor' ? ' floor' : ''}${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"/>`;
     if (!n && o.editor) s += `<text x="${cx(it)}" y="${cy(it) + BR * 0.3}" text-anchor="middle" class="empty" font-size="${BR * 0.8}">+</text>`;
   });
@@ -267,7 +281,7 @@ function mapSVG(D, o){
     }
     s += `<path d="${path}" class="route" stroke-width="${BR * 0.16}" stroke-dasharray="${BR * 0.5} ${BR * 0.35}" fill="none"/>${arrows}`;
   }
-  order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const r = R(it);
+  order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = cu ? BR * (o.bs || 1) * 0.85 : R(it), cx = t => cu ? t.x + t.w - r * 0.35 : t.x + t.w / 2, cy = t => cu ? t.y + r * 0.35 : t.y + t.h / 2;
     s += `<g class="badge${o.focus === id ? ' focus' : ''}" data-stop="${id}"><circle cx="${cx(it)}" cy="${cy(it)}" r="${r}"/><text x="${cx(it)}" y="${cy(it) + r * 0.36}" text-anchor="middle" font-size="${r * (i >= 9 ? 0.9 : 1.05)}">${i + 1}</text></g>`; });
   if (o.pick) [...o.pick].forEach((id, i) => { const it = itemById(D, id); if (!it) return; s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${R(it) * 1.35}" class="picked"/>`; });
   // 고른 것 테두리 + 누를 곳
@@ -541,17 +555,18 @@ const TICO = {
   stand: '<rect x="5" y="5" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
   table: '<rect x="2" y="8" width="18" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>',
   hang: '<rect x="2" y="9" width="18" height="4" rx="2" fill="currentColor"/>',
+  custom: '<path d="M11 4l1.9 4.1 4.4.5-3.3 3 .9 4.4L11 13.8 7.1 16l.9-4.4-3.3-3 4.4-.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
   cloth: '<path d="M3 5h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 6v11c1.4-1 2.8-1 4.2 0s2.8 1 4.2 0 2.8-1 4.2 0V6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
   wall: '<rect x="7" y="3" width="8" height="13" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 19l3-3M16 19l-3-3" stroke="currentColor" stroke-width="1.8"/>',
   door: '<rect x="3" y="15" width="16" height="4" fill="currentColor" opacity=".55"/><path d="M11 4v8M8 9l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8"/>',
   exit: '<rect x="3" y="15" width="16" height="4" fill="currentColor" opacity=".35"/><path d="M11 12V4M8 7l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.8"/>',
   text: '<text x="11" y="16" text-anchor="middle" font-size="13" font-weight="800" fill="currentColor">가</text>',
   zone: '<rect x="3" y="4" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2"/>',
-  floor: '<rect x="4" y="4" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.2"/><circle cx="11" cy="11" r="2.4" fill="currentColor"/>',
+  floor: '<circle cx="11" cy="11" r="7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray=".1 3.6" stroke-linecap="round"/><circle cx="11" cy="11" r="1.8" fill="currentColor"/>',
   tv: '<rect x="2" y="5" width="18" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 19h6M11 16v3" stroke="currentColor" stroke-width="1.8"/>',
   row: '<rect x="2" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/>' };
 const tico = (k, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 22 22" aria-hidden="true">${TICO[k]}</svg>`;
-const MAIN_T = ['stand', 'table', 'hang', 'floor'], DECO_T = ['wall', 'cloth', 'tv', 'door', 'exit', 'text', 'zone'];
+const MAIN_T = ['stand', 'table', 'hang', 'floor'], DECO_T = ['wall', 'cloth', 'tv', 'door', 'exit', 'text', 'zone', 'custom'];
 const SIZE_TXT = { stand: '39.5 × 39.5 cm', wall: '가로 91 cm' };
 function tabMap(){
   const D = S.D, M = D.map;
@@ -636,7 +651,8 @@ function placeAt(pt){
   const it = addItem(k, pt, true);
   if (S.placeRot && it.w !== it.h){ [it.w, it.h] = [it.h, it.w]; it.x = snap10(Math.max(0, Math.min(M.W - it.w, pt.x - it.w / 2))); it.y = snap10(Math.max(0, Math.min(M.H - it.h, pt.y - it.h / 2))); markDirty(); }
   if (MAIN_T.includes(k)){ S.sel = null; drawMap(); drawSel(); }
-  else { S.place = null; S.sel = it.id; drawMap(); drawSel(); }
+  else { S.place = null; S.sel = it.id; drawMap(); drawSel();
+    if (k === 'custom') setTimeout(() => { const l = $('#sel-lab'); if (l){ l.scrollIntoView({ block: 'center', behavior: 'smooth' }); l.focus(); } toast('이름을 적어 주세요 · 예: 거울 · 포토존'); }, 60); }
 }
 function ghostMove(e){
   const svg = $('#map'); if (!S.place || !svg) return; const pt = svgPt(e); if (!pt) return;
@@ -706,7 +722,7 @@ function drawSel(){
   const it = S.sel && itemById(S.D, S.sel);
   if (!it || S.pick){ el.innerHTML = ''; return; }
   const n = numOf(S.D, it.id), holds = HOLDS(it.k);
-  const ph = { stand: '예: 창가 쪽', table: '예: 소품 테이블', hang: '예: 창문 쪽 벽', floor: '예: 입구 옆', tv: 'TV', door: '입구', exit: '출구', text: '예: 창문 쪽', zone: '예: 38기 작품', wall: '', cloth: '' }[it.k];
+  const ph = { stand: '예: 창가 쪽', table: '예: 소품 테이블', hang: '예: 창문 쪽 벽', floor: '예: 입구 옆', tv: 'TV', door: '입구', exit: '출구', text: '예: 창문 쪽', zone: '예: 38기 작품', wall: '', cloth: '', custom: '예: 거울 · 포토존' }[it.k];
   el.innerHTML = `<div class="sub stack">
     <div class="row" style="align-items:flex-end;gap:12px">
       ${it.k !== 'wall' && it.k !== 'cloth' ? `<div style="flex:1;min-width:160px"><label class="f">${esc(K[it.k].name)}${n ? ` · ${n}번` : ''} · ${it.k === 'text' ? '보일 글씨' : '이름 (선택)'}</label><input class="inp" id="sel-lab" data-it="lab" maxlength="40" value="${esc(it.lab)}" placeholder="${esc(ph)}"></div>` : `<b style="flex:1">${esc(K[it.k].name)}</b>`}
@@ -1111,9 +1127,9 @@ h2{font-family:"Nanum Myeongjo",serif;font-weight:800;color:var(--head);font-siz
 .sg{margin-top:1.2em;font-weight:700;color:var(--head)}
 .mapb{border:.3mm solid #cfd3cc;border-radius:2mm;padding:1.5mm;background:#fff}
 .mapb svg{display:block;width:100%;height:auto}
-svg .floor{fill:#fff;stroke:#2a2f2b}svg .zone{fill:#eef0ec;stroke:#a9aea7}svg .zl{fill:#6a706a;font-family:sans-serif;font-weight:600}
+svg .floor{fill:#fff;stroke:#2a2f2b}svg .cust{fill:#f1f3f1;stroke:none}svg .cl{fill:#2a2f2b;font-family:sans-serif;font-weight:700}svg .zone{fill:#eef0ec;stroke:#a9aea7}svg .zl{fill:#6a706a;font-family:sans-serif;font-weight:600}
 svg .wall{fill:#2a2f2b}svg .door{fill:var(--deco)}svg .door.exit{fill:#9aa29e}svg .dl{fill:#2a2f2b;font-weight:700;font-family:sans-serif}svg .tx{fill:#6a706a;font-family:sans-serif}
-svg .hold{fill:#fff;stroke:#a9aea7}svg .hold.has{stroke:#2a2f2b;fill:#eef0ec}svg .hold.hang{fill:#d6dbd6;stroke:none}svg .hold.hang.has{fill:#9dbaa8}svg .hold.floor{fill:#fff;stroke-dasharray:6 4}svg .tv{fill:#2a2f2b}svg .route{stroke:var(--deco);opacity:.8;stroke-linecap:round}svg .arw{fill:var(--deco)}
+svg .hold{fill:#fff;stroke:#a9aea7}svg .hold.has{stroke:#2a2f2b;fill:#eef0ec}svg .hold.hang{fill:#d6dbd6;stroke:none}svg .hold.hang.has{fill:#9dbaa8}svg .hold.floor{fill:#fff;stroke:#8f968f;stroke-dasharray:.1 9;stroke-linecap:round}svg .hold.floor.has{fill:#eef0ec;stroke:#2a2f2b}svg .fdot{fill:#a9aea7}svg .cic{fill:none;stroke:#2a2f2b;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}svg .tv{fill:#2a2f2b}svg .route{stroke:var(--deco);opacity:.8;stroke-linecap:round}svg .arw{fill:var(--deco)}
 svg .badge circle{fill:var(--head)}svg .badge text{fill:#fff;font-weight:700;font-family:sans-serif}
 .where{display:flex;align-items:center;gap:2.2mm;justify-content:center;margin:2.6mm 0 0;font-size:.95em}
 .where i{width:3.4mm;height:3.4mm;border-radius:50%;background:var(--head);display:inline-block;flex:none}
@@ -1580,6 +1596,8 @@ svg .zone{fill:var(--soft);stroke:var(--dim);fill-opacity:.6}
 svg .zl{fill:var(--muted);font-weight:600}
 svg .wall{fill:#a9b0ac}
 svg .cloth{fill:var(--ink)}
+svg .cust{fill:#fff0da;stroke:none}svg .cust.focus{stroke:var(--plhi);stroke-width:6px;vector-effect:non-scaling-stroke}svg .cust.drop{stroke:var(--plhi)!important;stroke-width:8px!important;vector-effect:non-scaling-stroke}svg .cl{fill:#a0601a;font-weight:800;font-family:inherit}svg .cic{fill:none;stroke:#a0601a;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+svg .fdot{fill:#a9b5ae}
 svg .door{fill:var(--accent)}svg .door.exit{fill:color-mix(in srgb,var(--ink) 38%,var(--bg))}
 svg .dl{fill:var(--ink);font-weight:700}
 svg .tx{fill:var(--muted);font-weight:500}
@@ -1591,8 +1609,8 @@ svg .badge circle{fill:var(--accent)}svg .badge text{fill:var(--on-accent);font-
 svg .picked{fill:none;stroke:var(--warm);stroke-width:6}
 svg .selbox{fill:none;stroke:var(--warm)}
 svg .hit{fill:transparent;cursor:pointer}svg .hit.sel{cursor:move;touch-action:none}
-svg .hold.hang{fill:var(--line);stroke:none}svg .hold.hang.has{fill:var(--hang)}svg .hold.floor{fill:transparent;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}svg .hold.floor.has{fill:color-mix(in srgb,var(--accent) 10%,transparent)}svg .tv{fill:var(--ink)}
-.lg-fl{display:inline-block;width:12px;height:12px;border-radius:3px;border:1.5px dashed var(--ink)}svg .hold.focus{stroke:var(--plhi);stroke-width:6}svg .hold.hang.focus{fill:var(--plhi)}
+svg .hold.hang{fill:var(--line);stroke:none}svg .hold.hang.has{fill:var(--hang)}svg .hold.floor{fill:#fff;stroke:#a9b5ae;stroke-width:2.2px;stroke-dasharray:.1 6;stroke-linecap:round;vector-effect:non-scaling-stroke}svg .hold.floor.has{fill:color-mix(in srgb,var(--accent) 12%,#fff);stroke:var(--accent)}svg .tv{fill:var(--ink)}
+.lg-fl{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px dotted var(--ink)}svg .hold.focus{stroke:var(--plhi);stroke-width:6}svg .hold.hang.focus{fill:var(--plhi)}
 .main.wide{max-width:1180px}
 .pl-k{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--accent)}
 .pl-draw{border-radius:999px;background:var(--card);border-color:transparent;box-shadow:0 5px 16px var(--shd)}
