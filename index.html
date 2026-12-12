@@ -4117,7 +4117,7 @@ exA.addEventListener('submit', async e => {
   $('#ex-save').disabled = true; m.className = 'msg'; m.textContent = isNew ? '만드는 중… (구글 시트 파일도 만들어요)' : '저장하는 중…';
   try {
     const d = await (isNew ? withLoader(api('exhSave', S.pw, '', body)) : api('exhSave', S.pw, EXA.id, body));
-    if (!isNew) schedRead(); if (EXA.sd && (EXA.sd.days.length || EXA.sd.place || schedNow(d.ex.id))) await schedSave(d.ex.id);
+    if (!isNew) schedRead(); if (EXA.sd && (EXA.sd.days.length || EXA.sd.place || EXA.sd.ev || schedNow(d.ex.id))) await schedSave(d.ex.id);   // 63f판: 발표회만 적어도 저장
     Object.assign(EXA, { D: d, id: d.ex.id, creating: false, editing: false, draft: null, L: null, poster: undefined, msg: isNew ? '전시회 만들기 완료. 1단계 [출품 글 복사]로 단톡방에 보내 주세요.' : '전시회 수정 완료', msgCls: 'ok' });
     cacheSet(PWK, 'exhd_' + d.ex.id, d); store(PWK, 'dg_c_exha2', null); store('l', 'dg_c_exh2', null);
   } catch(err){ EXA.msg = exhApiMsg(err); EXA.msgCls = 'err'; }
