@@ -453,8 +453,9 @@ function drawTab(){ ({ intro: tabIntro, map: tabMap, works: tabPlace, pub: tabPu
 function mainPlace(){
   const mp = S.tab === 'map';
   $('#app').innerHTML = `
-  <div class="atop plhead"><span class="pl-k">4단계</span><h1 style="margin:0">${mp ? '전시대 · 벽 그리기' : '작품 배치'}</h1><span class="sp"></span>
-    ${mp ? '<button class="btn primary sm" data-a="go-place">작품 배치로 →</button>' : '<button class="btn ghost sm pl-draw" data-a="go-map">✎ 전시대 · 벽 그리기</button>'}</div>
+  <div class="atop plhead"><span class="pl-k">4단계</span><h1 style="margin:0">${mp ? (S.ordMode ? '관람 순서 정하기' : '전시대 · 벽 그리기') : '작품 배치'}</h1><span class="sp"></span>
+    ${mp ? (S.ordMode ? '<button class="btn ghost sm" data-a="go-map">✎ 전시대 · 벽 그리기</button><button class="btn primary sm" data-a="go-place">← 작품 배치로</button>' : '<button class="btn primary sm" data-a="go-place">작품 배치로 →</button>')
+      : '<button class="btn ghost sm pl-draw" data-a="go-map">✎ 전시대 · 벽 그리기</button><button class="btn primary sm" data-a="go-order">관람 순서 정하기 →</button>'}</div>
   <div id="pcnote"></div>
   <div id="tab"></div>
   <div id="savebar"></div>`;
@@ -574,8 +575,8 @@ const SIZE_TXT = { stand: '39.5 × 39.5 cm', wall: '가로 91 cm' };
 function tabMap(){
   const D = S.D, M = D.map;
   $('#tab').innerHTML = `
-  <div class="card dt">
-    <div class="dt-l">
+  <div class="card dt${S.ordMode ? ' ord' : ''}">
+    <div class="dt-l">${S.ordMode ? '<div id="orderp" class="dt-ord"></div>' : `
       <div class="dt-sec">작품 놓는 자리</div>
       <div class="dt-main">${MAIN_T.map(k => `<button class="dt-big" data-place="${k}" aria-pressed="false"><span class="dt-ic">${tico(k, 24)}</span><span class="dt-tx"><b>${K[k].name}</b><span>${esc(K[k].hint || '')}</span></span></button>`).join('')}</div>
       <button class="dt-link" data-a="multi" aria-expanded="${S.multi}">${tico('row', 18)}전시대 줄로 놓기</button>
@@ -584,7 +585,7 @@ function tabMap(){
       <button class="dt-sec dt-fold" data-a="deco" aria-expanded="${!!S.decoOpen}">방 꾸미기 <span class="dt-car">▾</span></button>
       <div class="dt-deco${S.decoOpen ? ' open' : ''}">${DECO_T.map(k => `<button class="dt-chip" data-place="${k}" aria-pressed="false" title="${esc(K[k].hint || '')}">${tico(k, 18)}${K[k].name}</button>`).join('')}</div>
       <div class="dt-hr"></div>
-      <button class="dt-clear" data-a="clear-all">전체 지우기</button>
+      <button class="dt-clear" data-a="clear-all">전체 지우기</button>`}
     </div>
     <div class="dt-r">
       <div class="row dt-room"><label class="f" style="margin:0">방 크기</label>
@@ -598,7 +599,7 @@ function tabMap(){
       <div id="selp"></div>
     </div>
   </div>
-  <div class="card" id="orderp"></div>`;
+  ${S.ordMode ? '' : '<div class="card" id="orderp"></div>'}`;
   drawMulti(); drawMap(true); drawSel(); drawOrder();
   $('#mapbox').addEventListener('scroll', () => requestAnimationFrame(drawTb), { passive: true });
 }
@@ -742,7 +743,7 @@ function worksPicker(it){
 function drawOrder(){
   const el = $('#orderp'); if (!el) return;
   const D = S.D, wmap = Object.fromEntries(S.works.map(w => [w.id, w]));
-  if (S.pick){ el.innerHTML = `<h2>관람 순서 정하는 중</h2><p class="muted small">위 지도에서 관람객이 볼 순서대로 전시대를 하나씩 눌러 주세요. 다시 누르면 빠져요.</p>
+  if (S.pick){ el.innerHTML = `<h2>관람 순서 정하는 중</h2><p class="muted small">지도에서 관람객이 볼 순서대로 전시대를 하나씩 눌러 주세요. 다시 누르면 빠져요.</p>
     <ol class="olist">${S.pick.map(id => `<li><b>${esc(placeName(D, itemById(D, id)).replace(/^\d+번/, '') || K[itemById(D, id).k].name)}</b></li>`).join('')}</ol>
     <div class="row"><button class="btn primary sm" data-a="pick-done">다 했어요</button><button class="btn ghost sm" data-a="pick-cancel">그만두기</button></div>`; return; }
   el.innerHTML = `<div class="row"><h2 style="margin:0">관람 순서</h2><span class="sp"></span>
@@ -842,9 +843,9 @@ const plWorksOf = it => plSorted((it.ws || []).map(id => S.works.find(w => w.id 
 /* 62q판: 작품 크기 (출품서 mm → cm) · 정렬 */
 const cm = v => { const c = Math.round(v) / 10; return String(Math.round(c * 10) / 10); };
 const plFoot = w => (w.objs || []).reduce((t, o) => t + (o.w || 0) * (o.d || 0), 0);
-function plSize(w){ const os = (w.objs || []).filter(o => o.w && o.d && o.h); if (!os.length) return '';
-  const b = os.slice().sort((a, c) => c.w * c.d - a.w * a.d)[0], t = `가로 ${cm(b.w)} · 세로 ${cm(b.d)} · 높이 ${cm(b.h)} cm`;
-  return os.length > 1 ? `${os.length}개 · 큰 것 ${t}` : t; }
+function plSize(w){ const os = (w.objs || []).filter(o => o.n || (o.w && o.d && o.h)); if (!os.length) return '';   // 62w판: 오브제 이름 + 크기 (가로×세로×높이 cm)
+  const one = o => [o.n, o.w && o.d && o.h ? `${cm(o.w)}×${cm(o.d)}×${cm(o.h)}` : ''].filter(Boolean).join(' ');
+  return os.slice(0, 4).map(one).join(' · ') + (os.length > 4 ? ` 외 ${os.length - 4}개` : '') + ' cm'; }
 const PL_SORT = [['in', '출품순'], ['big', '큰 것부터'], ['small', '작은 것부터'], ['name', '이름순']];
 function plSorted(L){ const k = S.plSort || 'in'; if (k === 'in') return L; const r = L.slice();
   if (k === 'name') return r.sort((a, b) => String(a.t || '').localeCompare(String(b.t || ''), 'ko'));
@@ -878,7 +879,7 @@ function tabPlace(){
       <div class="pl-gs">${hs.filter(it => (it.ws || []).length).map(it => `<div class="pl-g">${grp(it)}</div>`).join('') || '<p class="muted small" style="margin:4px">아직 놓은 작품이 없어요 · 작품을 지도로 끌어 놓아요</p>'}</div>
       ${(() => { const E = hs.filter(it => !(it.ws || []).length); if (!E.length) return ''; if (E.length <= 3) return E.map(grp).join('');
         return `<button class="pl-emp pl-more" data-a="pl-emp" aria-expanded="${!!S.plEmp}"><span class="pl-no off"></span><b>빈 자리 ${E.length}곳</b><span class="muted small">${E.filter(it => it.k === 'hang').length ? `벽 걸이 ${E.filter(it => it.k === 'hang').length} · ` : ''}전시대 · 테이블 ${E.filter(it => it.k !== 'hang').length}</span><span class="sp"></span><span class="pl-add">${S.plEmp ? '접기 ▴' : '펼치기 ▾'}</span></button>${S.plEmp ? E.map(grp).join('') : ''}`; })()}
-      ${W.length ? `<div class="pl-next"><div class="grow"><b>관람 순서는 나중에</b><span class="muted small">작품을 다 놓은 뒤 지도에서 보는 순서를 정해요</span></div><button class="btn${left.length ? '' : ' primary'} sm" data-a="go-order">관람 순서 정하기 →</button></div>` : '<p class="muted small" style="margin:6px 4px">아직 들어온 출품 기획서가 없어요.</p>'}
+      ${W.length ? '' : '<p class="muted small" style="margin:6px 4px">아직 들어온 출품 기획서가 없어요.</p>'}
     </div></div>
   <div class="pl-sheet" id="plsheet" hidden></div>`;
   if (S.plSheet) plSheet(S.plSheet);
@@ -1327,8 +1328,8 @@ function wire(){
       if (k === 'unpub'){ if (!a.classList.contains('armed')){ a.classList.add('armed'); a.textContent = '한 번 더 누르면 공개를 내려요'; setTimeout(() => { if (a.isConnected){ a.classList.remove('armed'); a.textContent = '공개 내리기'; } }, 3000); return; } return save(false); }
       if (k === 'refresh') return refresh();
       if (k === 'pl-emp'){ S.plEmp = !S.plEmp; return tabPlace(); }
-      if (k === 'go-order'){ S.tab = 'map'; S.sel = null; S.pick = null; S.multi = false; S.plSheet = null; if (DG.route) DG.route({ v: 'ga', id: X.exhId, tab: S.tab }); main(); setTimeout(() => { const o = $('#orderp'); if (o) o.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); return; }   // 62r판
-      if (k === 'go-map' || k === 'go-place'){ S.tab = k === 'go-map' ? 'map' : 'works'; S.sel = null; S.pick = null; S.multi = false; S.plSheet = null; if (DG.route) DG.route({ v: 'ga', id: X.exhId, tab: S.tab }); main(); window.scrollTo(0, 0); return; }
+      if (k === 'go-order'){ S.tab = 'map'; S.ordMode = true; S.sel = null; S.pick = null; S.multi = false; S.plSheet = null; S.place = null; if (DG.route) DG.route({ v: 'ga', id: X.exhId, tab: S.tab }); main(); window.scrollTo(0, 0); return; }   // 62w판: 관람 순서 모드
+      if (k === 'go-map' || k === 'go-place'){ S.tab = k === 'go-map' ? 'map' : 'works'; S.ordMode = false; S.sel = null; S.pick = null; S.multi = false; S.plSheet = null; if (DG.route) DG.route({ v: 'ga', id: X.exhId, tab: S.tab }); main(); window.scrollTo(0, 0); return; }
       if (k === 'sched-edit'){ S.schedEd = JSON.parse(JSON.stringify({ days: S.sched.days, place: S.sched.place || S.D.place || '' })); return drawTab(); }
       if (k === 'sed-cancel'){ S.schedEd = null; return drawTab(); }
       if (k === 'sed-add'){ sedRead(); const E = S.schedEd, l = E.days[E.days.length - 1]; let nd = '';
@@ -1657,7 +1658,9 @@ svg .hold.hang{fill:var(--line);stroke:none}svg .hold.hang.has{fill:var(--hang)}
 .pl-bar{flex:1;height:8px;border-radius:4px;background:var(--line);margin:0 10px 0 8px;min-width:40px}.pl-bar i{display:block;height:100%;border-radius:4px;background:var(--accent);position:relative;min-width:8px}
 .pl-bar i::after{content:"";position:absolute;right:-8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--card);box-shadow:0 0 0 3px var(--accent),0 2px 6px rgba(0,0,0,.15)}
 .pl-left,.pl-hi{color:var(--plhi);font-weight:700}.pl-left{font-size:12.5px}.pl-done{color:var(--accent);font-weight:700;font-size:12.5px}
-.pl-sz{display:block;margin-top:2px;font-size:12px;font-weight:600;color:var(--accent)}
+.pl-sz{display:block;margin-top:2px;font-size:12px;font-weight:600;color:var(--accent);line-height:1.45}
+.dt-ord h2{font-size:17px}.dt-ord .olist{max-height:calc(100vh - 260px);overflow:auto}
+@media (max-width:860px){ .dt.ord .dt-r{order:-1} }
 .pl-sort{display:flex;flex-wrap:wrap;gap:6px;margin:2px 2px 0}.pl-sort button{border:0;background:var(--card);box-shadow:0 0 0 1px var(--line);border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer}.pl-sort button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent,#fff);box-shadow:none}
 .pl-sec{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--muted);margin:12px 4px 0}.pl-sec.hi{color:var(--plhi)}.pl-sub{font-weight:500;letter-spacing:0}
 .pl-row{display:flex;align-items:center;gap:11px;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 5px 16px var(--shd)}
