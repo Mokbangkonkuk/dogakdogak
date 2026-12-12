@@ -591,7 +591,7 @@ function drawTb(){
   const tb = $('#seltb'), svg = $('#map'), wrap = root.querySelector('.mapwrap'); if (!tb || !svg || !wrap) return;
   const ms = !S.pick && !S.place ? (S.msel || []).map(id => itemById(S.D, id)).filter(Boolean) : [];
   if (ms.length > 1){   // 62j판: 여러 개 고름 — 같이 옮기기 · 복사 · 지우기
-    tb.innerHTML = `<span class="tb-k">${ms.length}개 골랐어요</span><i></i><button data-a="mdup">복사</button><button data-a="mdel" class="red">지우기</button><button data-a="mclear">선택 풀기</button>`;
+    tb.innerHTML = `<span class="tb-k">${ms.length}개 골랐어요</span><i></i><button data-a="mgap-x" title="가로 간격을 똑같이">↔ 간격</button><button data-a="mgap-y" title="세로 간격을 똑같이">↕ 간격</button><i></i><button data-a="mdup">복사</button><button data-a="mdel" class="red">지우기</button><button data-a="mclear">선택 풀기</button>`;
     tb.dataset.id = 'multi'; tb.hidden = false;
     const m = svg.getScreenCTM(); if (!m) return; const wr = wrap.getBoundingClientRect();
     const x0 = Math.min(...ms.map(i => i.x)), y0 = Math.min(...ms.map(i => i.y)), x1 = Math.max(...ms.map(i => i.x + i.w)), y1 = Math.max(...ms.map(i => i.y + i.h));
@@ -1344,6 +1344,14 @@ function wire(){
       if (k === 'place-stop'){ S.place = null; return drawMap(); }
       if (k === 'place-rot') return placeRotate();
       if (k === 'mclear') return setSel([]);
+      if (k === 'mgap-x' || k === 'mgap-y'){   // 62k판: 간격 맞추기 — 양 끝은 그대로, 사이 간격을 똑같이
+        const ax = k === 'mgap-x' ? 'x' : 'y', sz = ax === 'x' ? 'w' : 'h';
+        const ms = (S.msel || []).map(id => itemById(S.D, id)).filter(Boolean).sort((p, q) => (p[ax] + p[sz] / 2) - (q[ax] + q[sz] / 2));
+        if (ms.length < 3) return toast('3개 이상 고르면 간격을 맞춰요');
+        const a0 = ms[0][ax], a1 = ms[ms.length - 1][ax] + ms[ms.length - 1][sz], gap = (a1 - a0 - ms.reduce((t, it) => t + it[sz], 0)) / (ms.length - 1);
+        snap(); let cur = a0; ms.forEach(it => { it[ax] = Math.round(cur * 10) / 10; cur += it[sz] + gap; });
+        markDirty(); drawMap(); drawSel();
+        return toast(gap >= 0 ? `${ax === 'x' ? '가로' : '세로'} 간격 ${Math.round(gap * 10) / 10} cm로 맞췄어요` : '겹친 채로 맞췄어요 · 끝을 더 벌려 보세요'); }
       if (k === 'mdup' || k === 'mdel'){ const ids = (S.msel || []).filter(id => itemById(S.D, id)); if (!ids.length) return; snap();
         if (k === 'mdel'){ S.D.map.items = S.D.map.items.filter(it => !ids.includes(it.id)); normalize(S.D, S.works); markDirty(); setSel([]); return toast(`${ids.length}개 지웠어요 · ↶로 되돌려요`); }
         const cs = ids.map(g => { const o = itemById(S.D, g), c = Object.assign(clone(o), { id: uid(), x: o.x + 20, y: o.y + 20 }); if (c.ws) c.ws = []; S.D.map.items.push(c); return c.id; });
