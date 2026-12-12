@@ -865,15 +865,17 @@ function tabPlace(){
     return `<div class="pl-gh" data-drop-h="${it.id}">${plIc(it)}<b>${esc(plTitle(D, it))}</b><span class="muted small">${ws.length}점${K[it.k].one ? '' : ' · 여러 점'}</span><span class="sp"></span><button class="pl-add" data-pl="add" data-h="${it.id}">+ ${plAct(it)}</button></div>${ws.map(w => plRow(w, 'move')).join('')}`; };
   $('#tab').innerHTML = `<div class="pl">
     <div class="pl-l"><div class="pl-mapc">${S.plPick ? `<div class="pl-pickbar">${esc((W.find(w => w.id === S.plPick) || {}).t || '작품')} · 놓을 자리를 눌러요<button data-pl="unpick">취소</button></div>` : ''}<svg id="plmap" viewBox="${m.vb}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="전시회장 지도 · 자리를 누르면 열려요">${m.body}</svg></div>
-      <div class="pl-leg"><span><i class="lg-st"></i>전시대 · 테이블</span><span><i class="lg-hg"></i>벽 걸이 자리</span><span><i class="lg-fl"></i>바닥 자리</span></div>
+      <div class="pl-leg"><span><i class="lg-st"></i>전시대 · 테이블</span><span><i class="lg-hg"></i>벽 걸이 자리</span><span><i class="lg-fl"></i>바닥 자리</span><span><i class="lg-has"></i>작품 있음</span></div>
       <p class="muted small" style="margin:4px 4px 0">지도에서 자리를 누르면 그 자리가 열려요</p></div>
     <div class="pl-r">
       <div class="pl-prog"><b>${placed}</b><span class="muted small">/ ${W.length}점 놓음</span><span class="pl-bar"><i style="width:${pct}%"></i></span>${W.length ? (left.length ? `<span class="pl-left">남은 ${left.length}점</span>` : '<span class="pl-done">다 놓았어요</span>') : ''}</div>
       <p class="pl-tip">${S.plPick ? '놓을 자리를 지도에서 눌러요 · 다시 누르면 취소' : '작품을 끌어서 지도 자리에 놓아요 · 눌러서 고른 뒤 자리를 눌러도 돼요'}</p>
       ${W.length > 1 ? `<div class="pl-sort" role="group" aria-label="작품 정렬">${PL_SORT.map(([k, t]) => `<button data-pl="sort" data-s="${k}" aria-pressed="${(S.plSort || 'in') === k}">${t}</button>`).join('')}</div>` : ''}
       <div class="pl-out" data-drop-out="1">${left.length ? `<div class="pl-sec hi">자리 정할 작품 ${left.length}점</div>${left.map(w => plRow(w, 'pick')).join('')}` : `<div class="pl-sec">자리 정할 작품 없음 · 여기로 끌면 자리에서 빠져요</div>`}</div>
-      <div class="pl-sec"><span>자리별</span><span class="sp"></span><span class="pl-sub">지도 위쪽부터</span></div>
-      ${hs.filter(it => (it.ws || []).length).map(grp).join('')}
+    </div>
+    <div class="pl-p">
+      <div class="pl-sec"><span>놓은 작품 ${placed}점</span><span class="sp"></span><span class="pl-sub">지도 위쪽부터</span></div>
+      <div class="pl-gs">${hs.filter(it => (it.ws || []).length).map(it => `<div class="pl-g">${grp(it)}</div>`).join('') || '<p class="muted small" style="margin:4px">아직 놓은 작품이 없어요 · 작품을 지도로 끌어 놓아요</p>'}</div>
       ${(() => { const E = hs.filter(it => !(it.ws || []).length); if (!E.length) return ''; if (E.length <= 3) return E.map(grp).join('');
         return `<button class="pl-emp pl-more" data-a="pl-emp" aria-expanded="${!!S.plEmp}"><span class="pl-no off"></span><b>빈 자리 ${E.length}곳</b><span class="muted small">${E.filter(it => it.k === 'hang').length ? `벽 걸이 ${E.filter(it => it.k === 'hang').length} · ` : ''}전시대 · 테이블 ${E.filter(it => it.k !== 'hang').length}</span><span class="sp"></span><span class="pl-add">${S.plEmp ? '접기 ▴' : '펼치기 ▾'}</span></button>${S.plEmp ? E.map(grp).join('') : ''}`; })()}
       ${W.length ? `<div class="pl-next"><div class="grow"><b>관람 순서는 나중에</b><span class="muted small">작품을 다 놓은 뒤 지도에서 보는 순서를 정해요</span></div><button class="btn${left.length ? '' : ' primary'} sm" data-a="go-order">관람 순서 정하기 →</button></div>` : '<p class="muted small" style="margin:6px 4px">아직 들어온 출품 기획서가 없어요.</p>'}
@@ -1638,15 +1640,18 @@ svg .hold.hang{fill:var(--line);stroke:none}svg .hold.hang.has{fill:var(--hang)}
 .pl-k{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--accent)}
 .pl-draw{border-radius:999px;background:var(--card);border-color:transparent;box-shadow:0 5px 16px var(--shd)}
 /* 62f판: PC는 왼쪽 사이드바(작품 목록) + 오른쪽 큰 지도 — 전시대 · 벽 그리기와 같은 틀 */
-.pl{display:grid;grid-template-columns:330px minmax(0,1fr);grid-template-areas:'side map';gap:24px;align-items:start;margin-top:6px;background:var(--card);border-radius:24px;padding:20px;box-shadow:0 8px 26px var(--shd),0 0 0 1px var(--line)}
-.pl-l{grid-area:map;position:sticky;top:64px;min-width:0}
+.pl{display:grid;grid-template-columns:330px minmax(0,1fr);grid-template-areas:'side map' 'side placed';gap:24px;align-items:start;margin-top:6px;background:var(--card);border-radius:24px;padding:20px;box-shadow:0 8px 26px var(--shd),0 0 0 1px var(--line)}
+.pl-l{grid-area:map;min-width:0}
+.pl-p{grid-area:placed;display:flex;flex-direction:column;gap:9px;min-width:0}.pl-gs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-items:start}.pl-g{display:flex;flex-direction:column;gap:8px;min-width:0}
 .pl-mapc{background:var(--card);border-radius:22px;padding:12px;box-shadow:0 8px 24px var(--shd)}
 #plmap{display:block;width:100%;height:auto}
 .pl-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:12px 4px 0}.pl-leg span{display:inline-flex;align-items:center;gap:6px}
 .lg-st{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--soft);box-shadow:inset 0 0 0 1.2px var(--ink)}.lg-hg{display:inline-block;width:18px;height:5px;border-radius:3px;background:var(--hang)}
 .lg-no{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:9px;font-style:normal;font-weight:800}
-.pl-r{grid-area:side;display:flex;flex-direction:column;gap:9px;min-width:0;max-height:calc(100vh - 150px);overflow:auto;padding:2px 6px 10px 2px;margin:-2px}
+.pl-r{grid-area:side;position:sticky;top:64px;display:flex;flex-direction:column;gap:9px;min-width:0;max-height:calc(100vh - 90px);overflow:auto;padding:2px 6px 10px 2px;margin:-2px}
 .pl .pl-row{box-shadow:0 4px 14px var(--shd),0 0 0 1px var(--line)}
+.pl-mapc svg .hold{fill:#fff}.pl-mapc svg .hold.has{fill:color-mix(in srgb,var(--accent) 42%,#fff);stroke:var(--accent)}.pl-mapc svg .hold.hang.has{fill:var(--accent);stroke:var(--accent)}.pl-mapc svg .cust.has{fill:#f7c98a}
+.lg-has{display:inline-block;width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--accent) 42%,#fff);border:1.5px solid var(--accent)}
 .pl .pl-mapc{background:color-mix(in srgb,var(--soft) 30%,var(--bg));box-shadow:inset 0 0 0 1px var(--line)}
 .pl-prog{display:flex;align-items:center;gap:6px;min-height:28px}.pl-prog>b{font-size:17px}
 .pl-bar{flex:1;height:8px;border-radius:4px;background:var(--line);margin:0 10px 0 8px;min-width:40px}.pl-bar i{display:block;height:100%;border-radius:4px;background:var(--accent);position:relative;min-width:8px}
@@ -1699,7 +1704,7 @@ svg .hold.drop{stroke:var(--plhi)!important;stroke-width:8!important;fill:color-
 .pl-more b{white-space:nowrap}.pl-more .muted{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .main.wide .sbar{max-width:440px}
 @media (min-width:900px){ .pl-sh{bottom:auto;top:50%;transform:translateY(-50%);border-radius:24px;animation:plf .15s;padding-top:16px} .pl-grip{display:none} }
-@media (max-width:860px){ .pl{grid-template-columns:minmax(0,1fr);grid-template-areas:'map' 'side';gap:12px;padding:0;background:none;box-shadow:none} .pl-l{top:56px;z-index:5;background:var(--bg);padding-bottom:6px} .pl-r{max-height:none;overflow:visible} }@container (max-width:860px){ .pl{grid-template-columns:minmax(0,1fr);grid-template-areas:'map' 'side';gap:12px;padding:0;background:none;box-shadow:none} .pl-l{top:56px;z-index:5;background:var(--bg);padding-bottom:6px} .pl-r{max-height:none;overflow:visible} }
+@media (max-width:860px){ .pl{grid-template-columns:minmax(0,1fr);grid-template-areas:'map' 'side' 'placed';gap:12px;padding:0;background:none;box-shadow:none} .pl-l{position:sticky;top:56px;z-index:5;background:var(--bg);padding-bottom:6px} .pl-r{position:static;max-height:none;overflow:visible} .pl-gs{display:flex;flex-direction:column} }@container (max-width:860px){ .pl{grid-template-columns:minmax(0,1fr);grid-template-areas:'map' 'side' 'placed';gap:12px;padding:0;background:none;box-shadow:none} .pl-l{position:sticky;top:56px;z-index:5;background:var(--bg);padding-bottom:6px} .pl-r{position:static;max-height:none;overflow:visible} .pl-gs{display:flex;flex-direction:column} }
 .nudge>div{display:flex;gap:4px}
 .nudge button{flex:1;min-height:42px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer}
 .sws{display:inline-flex;gap:3px;vertical-align:-2px}.swc{width:14px;height:14px;border-radius:50%;border:1px solid var(--line);display:inline-block}
