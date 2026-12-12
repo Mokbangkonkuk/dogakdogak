@@ -561,6 +561,8 @@ function tabMap(){
       <div class="dt-hr"></div>
       <button class="dt-sec dt-fold" data-a="deco" aria-expanded="${!!S.decoOpen}">방 꾸미기 <span class="dt-car">▾</span></button>
       <div class="dt-deco${S.decoOpen ? ' open' : ''}">${DECO_T.map(k => `<button class="dt-chip" data-place="${k}" aria-pressed="false" title="${esc(K[k].hint || '')}">${tico(k, 18)}${K[k].name}</button>`).join('')}</div>
+      <div class="dt-hr"></div>
+      <button class="dt-clear" data-a="clear-all">전체 지우기</button>
     </div>
     <div class="dt-r">
       <div class="row dt-room"><label class="f" style="margin:0">방 크기</label>
@@ -1281,6 +1283,15 @@ function wire(){
       if (k === 'qr-sheet') return openSheet('qr');
       if (k === 'design'){ if (S.dirty) toast('쓰던 내용은 이 기기에 남아 있어요'); return DG.openSangju('design'); }
       if (k === 'undo') return undo();
+      if (k === 'clear-all'){   // 62h판: 지도 안 전체 지우기 (입구 · 출구는 남김 · 두 번 눌러야 지워짐 · ↶ 되돌리기)
+        const M = S.D.map, n = M.items.filter(it => it.k !== 'door' && it.k !== 'exit').length;
+        if (!n) return toast('지울 게 없어요');
+        if (!S.clearArm){ S.clearArm = true; a.classList.add('arm'); a.textContent = `정말 ${n}개 다 지울까요? 한 번 더 누르기`; clearTimeout(S.clearT); S.clearT = setTimeout(() => { S.clearArm = false; a.classList.remove('arm'); a.textContent = '전체 지우기'; }, 4000); return; }
+        clearTimeout(S.clearT); S.clearArm = false; a.classList.remove('arm'); a.textContent = '전체 지우기';
+        snap(); M.items = M.items.filter(it => it.k === 'door' || it.k === 'exit'); S.D.order = []; S.sel = null; S.place = null; S.pick = null;
+        normalize(S.D, S.works); markDirty(); drawMap(); drawSel(); drawOrder();
+        return toast(`${n}개 지웠어요 · 입구 · 출구는 남겼어요 · ↶로 되돌려요`);
+      }
       if (k === 'multi'){ S.multi = !S.multi; a.setAttribute('aria-expanded', S.multi); return drawMulti(); }
       if (k === 'deco'){ S.decoOpen = !S.decoOpen; a.setAttribute('aria-expanded', S.decoOpen); const dd = root.querySelector('.dt-deco'); if (dd) dd.classList.toggle('open', S.decoOpen); return; }
       if (k === 'place-stop'){ S.place = null; return drawMap(); }
@@ -1444,6 +1455,7 @@ select.inp{appearance:auto}
 .dt-big.on{background:var(--accent);color:var(--on-accent);box-shadow:0 8px 18px color-mix(in srgb,var(--accent) 35%,transparent)}.dt-big.on .dt-ic{background:rgba(255,255,255,.16)}.dt-big.on .dt-tx span{color:inherit;opacity:.8}
 .dt-link{display:inline-flex;align-items:center;gap:7px;border:0;background:none;color:var(--accent);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;padding:4px 2px;align-self:flex-start;min-height:32px}
 .dt-hr{height:1px;background:var(--line)}
+.dt-clear{align-self:flex-start;border:0;background:none;color:var(--red);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:6px 2px;min-height:32px}.dt-clear.arm{background:color-mix(in srgb,var(--red) 10%,transparent);border-radius:10px;padding:6px 10px}
 .dt-deco{display:flex;gap:8px;flex-wrap:wrap}
 .dt-chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 13px 7px 10px;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line);font:inherit;font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
 .dt-chip.on{background:var(--accent);color:var(--on-accent);box-shadow:none}
