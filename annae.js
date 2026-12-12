@@ -54,7 +54,8 @@ const K = {
   table: { name: '긴 테이블', w: 180, h: 60, holds: true, hint: '작품 여러 점 · 크기 직접' },
   hang:  { name: '벽 걸이 자리', w: 200, h: 10, holds: true, hint: '벽에 거는 작품 · 여러 점' },
   floor: { name: '바닥 자리', w: 80, h: 80, holds: true, one: true, hint: '바닥에 놓는 작품 · 한 점' },
-  wall:  { name: '입간판', w: 91, h: 8, fixed: true, hint: '가로 91 cm · 크기 고정' },
+  wall:  { name: '입간판', w: 91, h: 8, fixed: true, hint: '가로 91 cm · 우리만 봐요' },
+  cloth: { name: '천', w: 180, h: 6, hint: '안내서엔 벽으로 보여요 · 길이 직접' },   // 62l판
   tv:    { name: 'TV', w: 120, h: 10, hint: '포스터를 보여 주는 TV · 지도에 표시만' },
   door:  { name: '입구', w: 120, h: 20 },
   exit:  { name: '출구', w: 120, h: 20 },
@@ -232,7 +233,9 @@ function mapSVG(D, o){
     for (let y = 100; y < H; y += 100) s += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" class="grid" stroke-width="${sw * (y % 500 ? 0.5 : 1)}"/>`; }
   const layer = k => items.filter(it => it.k === k);
   layer('zone').forEach(it => { s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${BR * 0.3}" class="zone" stroke-width="${sw}" stroke-dasharray="${sw * 4} ${sw * 3}"/>${it.lab ? `<text x="${it.x + BR * 0.4}" y="${it.y + BR * 0.95}" class="zl" font-size="${BR * 0.8}">${esc(it.lab)}</text>` : ''}</g>`; });
-  layer('wall').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="wall"/>`; });
+  // 62l판: 입간판은 설치하는 우리만 · 천은 관람객에게 벽으로 보여요
+  if (!o.guest) layer('wall').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="wall"/>`; });
+  layer('cloth').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="${o.guest ? 'wall' : 'cloth'}"/>`; });
   layer('tv').forEach(it => { const vert = it.h > it.w, fs = BR * 0.7;   // 62d판: 포스터 보여 주는 TV (표시만)
     s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.2}" class="tv"/><text x="${vert ? it.x + it.w + fs * 0.4 : cx(it)}" y="${vert ? cy(it) + fs * 0.35 : it.y + it.h + fs * 1.05}" text-anchor="${vert ? 'start' : 'middle'}" class="dl" font-size="${fs}">${esc(it.lab || 'TV')}</text></g>`; });
   ['door', 'exit'].forEach(k => layer(k).forEach(it => {
@@ -538,6 +541,7 @@ const TICO = {
   stand: '<rect x="5" y="5" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
   table: '<rect x="2" y="8" width="18" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>',
   hang: '<rect x="2" y="9" width="18" height="4" rx="2" fill="currentColor"/>',
+  cloth: '<path d="M3 5h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 6v11c1.4-1 2.8-1 4.2 0s2.8 1 4.2 0 2.8-1 4.2 0V6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
   wall: '<rect x="7" y="3" width="8" height="13" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 19l3-3M16 19l-3-3" stroke="currentColor" stroke-width="1.8"/>',
   door: '<rect x="3" y="15" width="16" height="4" fill="currentColor" opacity=".55"/><path d="M11 4v8M8 9l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8"/>',
   exit: '<rect x="3" y="15" width="16" height="4" fill="currentColor" opacity=".35"/><path d="M11 12V4M8 7l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.8"/>',
@@ -547,7 +551,7 @@ const TICO = {
   tv: '<rect x="2" y="5" width="18" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 19h6M11 16v3" stroke="currentColor" stroke-width="1.8"/>',
   row: '<rect x="2" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/>' };
 const tico = (k, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 22 22" aria-hidden="true">${TICO[k]}</svg>`;
-const MAIN_T = ['stand', 'table', 'hang', 'floor'], DECO_T = ['wall', 'tv', 'door', 'exit', 'text', 'zone'];
+const MAIN_T = ['stand', 'table', 'hang', 'floor'], DECO_T = ['wall', 'cloth', 'tv', 'door', 'exit', 'text', 'zone'];
 const SIZE_TXT = { stand: '39.5 × 39.5 cm', wall: '가로 91 cm' };
 function tabMap(){
   const D = S.D, M = D.map;
@@ -613,7 +617,7 @@ function drawTb(){
     const canRot = it.k !== 'stand';
     tb.innerHTML = `<span class="tb-k">${tico(it.k, 16)}${esc(K[it.k].name)}</span>${size}<i></i>`
       + (canRot ? '<button data-a="rot" title="R 키">↻ 돌리기</button>' : '') + '<button data-a="dup">복사</button>'
-      + (it.k !== 'wall' ? `<button data-a="tb-name">${it.k === 'text' ? '글씨' : '이름'}</button>` : '') + '<button data-a="del" class="red">지우기</button>';
+      + (it.k !== 'wall' && it.k !== 'cloth' ? `<button data-a="tb-name">${it.k === 'text' ? '글씨' : '이름'}</button>` : '') + '<button data-a="del" class="red">지우기</button>';
     tb.dataset.id = it.id;
   }
   tb.hidden = false;
@@ -654,7 +658,7 @@ function drawMap(fit){
   svg.setAttribute('viewBox', r.vb); svg.innerHTML = r.body + rsz + msv;
   svg.classList.toggle('placing', !!S.place);
   const h = $('#maphint'), c = {}; S.D.map.items.forEach(it => { c[it.k] = (c[it.k] || 0) + 1; });
-  const cnt = ['stand', 'table', 'hang', 'wall'].filter(k => c[k]).map(k => `${K[k].name} ${c[k]}`).join(' · ');
+  const cnt = ['stand', 'table', 'hang', 'wall', 'cloth'].filter(k => c[k]).map(k => `${K[k].name} ${c[k]}`).join(' · ');
   if (h) h.textContent = S.pick ? `보는 순서대로 전시대를 눌러 주세요 (${S.pick.length} / ${S.D.order.length})`
     : S.place ? (MAIN_T.includes(S.place) ? '계속 누르면 계속 놓여요 · R 키로 가로 · 세로 돌리기 · Esc로 끝' : '한 번 누르면 놓여요 · R 키로 가로 · 세로 돌리기')
     : ms.length > 1 ? `${ms.length}개 골랐어요 · 끌면 같이 옮겨져요 · Option(Alt) 누른 채 끌면 복사 · 화살표 키로 조금씩`
@@ -702,10 +706,10 @@ function drawSel(){
   const it = S.sel && itemById(S.D, S.sel);
   if (!it || S.pick){ el.innerHTML = ''; return; }
   const n = numOf(S.D, it.id), holds = HOLDS(it.k);
-  const ph = { stand: '예: 창가 쪽', table: '예: 소품 테이블', hang: '예: 창문 쪽 벽', floor: '예: 입구 옆', tv: 'TV', door: '입구', exit: '출구', text: '예: 창문 쪽', zone: '예: 38기 작품', wall: '' }[it.k];
+  const ph = { stand: '예: 창가 쪽', table: '예: 소품 테이블', hang: '예: 창문 쪽 벽', floor: '예: 입구 옆', tv: 'TV', door: '입구', exit: '출구', text: '예: 창문 쪽', zone: '예: 38기 작품', wall: '', cloth: '' }[it.k];
   el.innerHTML = `<div class="sub stack">
     <div class="row" style="align-items:flex-end;gap:12px">
-      ${it.k !== 'wall' ? `<div style="flex:1;min-width:160px"><label class="f">${esc(K[it.k].name)}${n ? ` · ${n}번` : ''} · ${it.k === 'text' ? '보일 글씨' : '이름 (선택)'}</label><input class="inp" id="sel-lab" data-it="lab" maxlength="40" value="${esc(it.lab)}" placeholder="${esc(ph)}"></div>` : `<b style="flex:1">${esc(K[it.k].name)}</b>`}
+      ${it.k !== 'wall' && it.k !== 'cloth' ? `<div style="flex:1;min-width:160px"><label class="f">${esc(K[it.k].name)}${n ? ` · ${n}번` : ''} · ${it.k === 'text' ? '보일 글씨' : '이름 (선택)'}</label><input class="inp" id="sel-lab" data-it="lab" maxlength="40" value="${esc(it.lab)}" placeholder="${esc(ph)}"></div>` : `<b style="flex:1">${esc(K[it.k].name)}</b>`}
       <div class="nudge"><span class="f">조금씩 옮기기</span><div><button data-nx="-1" aria-label="왼쪽">←</button><button data-ny="-1" aria-label="위">↑</button><button data-ny="1" aria-label="아래">↓</button><button data-nx="1" aria-label="오른쪽">→</button></div></div>
     </div>
     ${holds ? `<div><label class="f">올린 작품 <span class="muted">(${(it.ws || []).length}점 · 고르면 관람 순서에 들어가요)</span></label>${worksPicker(it)}</div>` : ''}
@@ -1087,7 +1091,7 @@ async function leafletHTML(){
   const secBlock = L => L.map(x => `<section class="tx">${x.t ? `<h2>${esc(x.t)}</h2>` : ''}<div class="b">${esc(x.b.trim())}</div>${x.s ? `<div class="sg">${esc(x.s)}</div>` : ''}</section>`).join('');
   let prevR = null;
   const staff = (D.staff || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^([^:：]{1,12})\s*[:：]\s*(.*)$/); const r = m ? m[1].trim() : '', v = m ? m[2] : l, same = r && r === prevR; prevR = r; return `<div class="st${same ? ' same' : ''}"><span class="r">${esc(r)}</span><span>${esc(v)}</span></div>`; }).join('');
-  const map = D.map.items.length ? mapSVG(D, { bs: 1.25 }) : null;
+  const map = D.map.items.length ? mapSVG(D, { bs: 1.25, guest: true }) : null;
   const rows = leafletRows(D).map(g => g.ws.map((w, k) => `<tr>${k ? '' : `<td class="no" rowspan="${g.ws.length}">${esc(g.n)}</td>`}<td class="who">${D.grp.includes(w.id) ? '단체작품' : (w.who || []).map(p => esc((p.g ? p.g + '기 ' : '') + p.n)).join('<br>')}</td><td class="wt">${esc(w.t || '')}</td><td class="mt">${esc([...new Set((D.grp.includes(w.id) ? (w.objs || []).slice(0, 1) : (w.objs || [])).flatMap(o => String(o.m || '').split(/[,、·]/)).map(x => x.trim()).filter(Boolean))].join(', '))}</td></tr>`).join('')).join('');
   const title = X.ex.title || '';
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} 리플렛</title>
@@ -1574,7 +1578,8 @@ svg .floor{fill:var(--card);stroke:var(--ink)}
 svg .grid{stroke:var(--line)}
 svg .zone{fill:var(--soft);stroke:var(--dim);fill-opacity:.6}
 svg .zl{fill:var(--muted);font-weight:600}
-svg .wall{fill:var(--ink)}
+svg .wall{fill:#a9b0ac}
+svg .cloth{fill:var(--ink)}
 svg .door{fill:var(--accent)}svg .door.exit{fill:color-mix(in srgb,var(--ink) 38%,var(--bg))}
 svg .dl{fill:var(--ink);font-weight:700}
 svg .tx{fill:var(--muted);font-weight:500}

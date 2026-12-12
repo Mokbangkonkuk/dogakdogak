@@ -158,7 +158,8 @@ const K = {
   hang:  { name: '벽 걸이 자리', w: 200, h: 10, holds: true, hint: '벽에 작품을 거는 자리' },
   floor: { name: '바닥 자리', w: 80, h: 80, holds: true },
   tv:    { name: 'TV', w: 120, h: 10 },
-  wall:  { name: '입간판', w: 100, h: 8 },
+  wall:  { name: '입간판', w: 91, h: 8 },
+  cloth: { name: '천', w: 180, h: 6 },
   door:  { name: '입구', w: 120, h: 20 },
   exit:  { name: '출구', w: 120, h: 20 },
   text:  { name: '글씨', w: 240, h: 50 },
@@ -179,7 +180,7 @@ function mapSVG(D, o){
     for (let y = 100; y < H; y += 100) s += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" class="grid" stroke-width="${sw * (y % 500 ? 0.5 : 1)}"/>`; }
   const layer = k => items.filter(it => it.k === k);
   layer('zone').forEach(it => { s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${BR * 0.3}" class="zone" stroke-width="${sw}" stroke-dasharray="${sw * 4} ${sw * 3}"/>${it.lab ? `<text x="${it.x + BR * 0.4}" y="${it.y + BR * 0.95}" class="zl" font-size="${BR * 0.8}">${esc(it.lab)}</text>` : ''}</g>`; });
-  layer('wall').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="wall"/>`; });
+  layer('cloth').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="wall"/>`; });   // 62l판: 입간판은 안 보이고 천이 벽으로
   layer('tv').forEach(it => { const vert = it.h > it.w, fs = BR * 0.7;   // 62d판: 포스터 보여 주는 TV (표시만)
     s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.2}" class="tv"/><text x="${vert ? it.x + it.w + fs * 0.4 : cx(it)}" y="${vert ? cy(it) + fs * 0.35 : it.y + it.h + fs * 1.05}" text-anchor="${vert ? 'start' : 'middle'}" class="dl" font-size="${fs}">${esc(it.lab || 'TV')}</text></g>`; });
   ['door', 'exit'].forEach(k => layer(k).forEach(it => {
