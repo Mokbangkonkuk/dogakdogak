@@ -215,7 +215,7 @@ function mapSVG(D, o){
   });
   // 동선: 입구 → 1번 → 2번 … → 출구
   if (M.route !== false && order.length){
-    const door = layer('door')[0], exit = layer('exit')[0];
+    const inRoom = it => cx(it) >= 0 && cy(it) >= 0 && cx(it) <= M.W && cy(it) <= M.H, door = layer('door').filter(inRoom)[0] || layer('door')[0], exit = layer('exit').filter(inRoom)[0] || layer('exit')[0];
     const pts = [];
     if (door) pts.push({ x: cx(door), y: cy(door), r: 0 });
     order.forEach(id => { const it = itemById(D, id); if (it) pts.push({ x: cx(it), y: cy(it), r: R(it) * 1.05 }); });

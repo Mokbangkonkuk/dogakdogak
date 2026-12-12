@@ -269,7 +269,8 @@ function mapSVG(D, o){
   });
   // 동선: 입구 → 1번 → 2번 … → 출구
   if (M.route !== false && order.length && !o.noRoute){
-    const door = layer('door')[0], exit = layer('exit')[0];
+    // 62z판: 입구 → 작품 → 출구 · 방 안에 있는 입구 · 출구를 먼저 써요
+    const inRoom = it => cx(it) >= 0 && cy(it) >= 0 && cx(it) <= M.W && cy(it) <= M.H, door = layer('door').filter(inRoom)[0] || layer('door')[0], exit = layer('exit').filter(inRoom)[0] || layer('exit')[0];
     const pts = [];
     if (door) pts.push({ x: cx(door), y: cy(door), r: 0 });
     order.forEach(id => { const it = itemById(D, id); if (it) pts.push({ x: cx(it), y: cy(it), r: R(it) * 1.05 }); });
@@ -296,6 +297,7 @@ function mapSVG(D, o){
       s += `<rect class="hit${o.sel === it.id ? ' sel' : ''}" data-id="${it.id}" x="${it.x - gx}" y="${it.y - gy}" width="${it.w + gx * 2}" height="${it.h + gy * 2}"${RT(it)}/>`;
     });
   }
+  if (o.editor){ const b = mapBox(D); return { vb: `${b.x} ${b.y} ${b.w} ${b.h}`, body: s }; }
   return { vb: `${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2}`, body: s };
 }
 
@@ -664,10 +666,14 @@ function ghostMove(e){
   if (!g){ g = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); g.id = 'ghost'; g.setAttribute('rx', 3); svg.appendChild(g); }
   g.setAttribute('x', snap10(pt.x - d.w / 2)); g.setAttribute('y', snap10(pt.y - d.h / 2)); g.setAttribute('width', d.w); g.setAttribute('height', d.h);
 }
-function scale(){ const box = $('#mapbox'), svg = $('#map'); if (!box || !svg) return 1; const W = S.D.map.W, H = S.D.map.H, U = Math.max(W, H); return svg.clientWidth / (W + U * 0.1); }
+/* 62z판: 그리는 화면은 방 + 방 밖에 놓인 것까지 다 보이게 (맞추기를 누르면 전부 보여요) */
+function mapBox(D){ const M = D.map, U = Math.max(M.W, M.H), pad = U * 0.05; let x0 = 0, y0 = 0, x1 = M.W, y1 = M.H;
+  M.items.forEach(it => { x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + it.w); y1 = Math.max(y1, it.y + it.h); });
+  return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 }; }
+function scale(){ const box = $('#mapbox'), svg = $('#map'); if (!box || !svg) return 1; return svg.clientWidth / mapBox(S.D).w; }
 function drawMap(fit){
   const box = $('#mapbox'), svg = $('#map'); if (!box) return;
-  const M = S.D.map, U = Math.max(M.W, M.H), vbW = M.W + U * 0.1, vbH = M.H + U * 0.1;
+  const M = S.D.map, U = Math.max(M.W, M.H), B = mapBox(S.D), vbW = B.w, vbH = B.h;
   const baseW = box.clientWidth || 600, w = Math.round(baseW * S.zoom);
   svg.setAttribute('width', w); svg.setAttribute('height', Math.round(w * vbH / vbW));
   const r = mapSVG(S.D, { editor: true, sel: S.sel, pick: S.pick ? new Set(S.pick) : null, minHit: 34 / (w / vbW) });
@@ -687,8 +693,8 @@ function drawMap(fit){
   drawTools(); requestAnimationFrame(drawTb);
 }
 function visibleCenter(){
-  const box = $('#mapbox'), sc = scale(), M = S.D.map, U = Math.max(M.W, M.H), pad = U * 0.05;
-  return { x: (box.scrollLeft + box.clientWidth / 2) / sc - pad, y: (box.scrollTop + Math.min(box.clientHeight, $('#map').clientHeight) / 2) / sc - pad };
+  const box = $('#mapbox'), sc = scale(), B = mapBox(S.D);
+  return { x: (box.scrollLeft + box.clientWidth / 2) / sc + B.x, y: (box.scrollTop + Math.min(box.clientHeight, $('#map').clientHeight) / 2) / sc + B.y };
 }
 const snap10 = v => Math.round(v / 10) * 10;
 function addItem(k, at, exact){
