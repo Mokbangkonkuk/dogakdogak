@@ -170,6 +170,9 @@ const K = {
 const HOLDS = k => !!(K[k] && K[k].holds);
 const itemById = (D, id) => D.map.items.find(it => it.id === id);
 const numOf = (D, id) => { const i = D.order.indexOf(id); return i < 0 ? 0 : i + 1; };
+// 62o판: 비스듬히 놓기 — it.r(도)만큼 가운데를 기준으로 돌려 그려요
+const RT = it => it.r ? ` transform="rotate(${it.r} ${it.x + it.w / 2} ${it.y + it.h / 2})"` : '';
+const rotPt = (it, x, y) => { if (!it.r) return { x, y }; const a = it.r * Math.PI / 180, c = it.x + it.w / 2, d = it.y + it.h / 2, dx = x - c, dy = y - d; return { x: c + dx * Math.cos(a) - dy * Math.sin(a), y: d + dx * Math.sin(a) + dy * Math.cos(a) }; };
 const CIC = {   // 62n판: 직접 넣기 아이콘 (이름 보고 자동)
   cam: '<path d="M3 7.5h3.5l1.6-2.5h5.8l1.6 2.5H19a1 1 0 0 1 1 1V17a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="11" cy="12.5" r="3.4"/>',
   mirror: '<ellipse cx="11" cy="9.5" rx="5.5" ry="7"/><path d="M11 16.5v3.5M7.5 20h7M8.6 7.2l2.6-2.4"/>',
@@ -185,16 +188,16 @@ function mapSVG(D, o){
   if (o.editor){ for (let x = 100; x < W; x += 100) s += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" class="grid" stroke-width="${sw * (x % 500 ? 0.5 : 1)}"/>`;
     for (let y = 100; y < H; y += 100) s += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" class="grid" stroke-width="${sw * (y % 500 ? 0.5 : 1)}"/>`; }
   const layer = k => items.filter(it => it.k === k);
-  layer('zone').forEach(it => { s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${BR * 0.3}" class="zone" stroke-width="${sw}" stroke-dasharray="${sw * 4} ${sw * 3}"/>${it.lab ? `<text x="${it.x + BR * 0.4}" y="${it.y + BR * 0.95}" class="zl" font-size="${BR * 0.8}">${esc(it.lab)}</text>` : ''}</g>`; });
+  layer('zone').forEach(it => { s += `<g data-g="${it.id}"${RT(it)}><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${BR * 0.3}" class="zone" stroke-width="${sw}" stroke-dasharray="${sw * 4} ${sw * 3}"/>${it.lab ? `<text x="${it.x + BR * 0.4}" y="${it.y + BR * 0.95}" class="zl" font-size="${BR * 0.8}">${esc(it.lab)}</text>` : ''}</g>`; });
   layer('cloth').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="wall"/>`; });   // 62l판: 입간판은 안 보이고 천이 벽으로
   layer('tv').forEach(it => { const vert = it.h > it.w, fs = BR * 0.7;   // 62d판: 포스터 보여 주는 TV (표시만)
-    s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.2}" class="tv"/><text x="${vert ? it.x + it.w + fs * 0.4 : cx(it)}" y="${vert ? cy(it) + fs * 0.35 : it.y + it.h + fs * 1.05}" text-anchor="${vert ? 'start' : 'middle'}" class="dl" font-size="${fs}">${esc(it.lab || 'TV')}</text></g>`; });
+    s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.2}" class="tv"${RT(it)}/><text x="${vert ? it.x + it.w + fs * 0.4 : cx(it)}" y="${vert ? cy(it) + fs * 0.35 : it.y + it.h + fs * 1.05}" text-anchor="${vert ? 'start' : 'middle'}" class="dl" font-size="${fs}">${esc(it.lab || 'TV')}</text></g>`; });
   // 62n판: 직접 넣기 = 말랑 카드 (테두리 없이 연한 색 · 이름 따라 아이콘) · 작품도 올릴 수 있어요
   layer('custom').forEach(it => { const lab = it.lab || '꾸밈', has = it.ws && it.ws.length, ic = /포토|사진|카메라/.test(lab) ? 'cam' : /거울/.test(lab) ? 'mirror' : 'star';
     let fs = Math.max(BR * 0.45, Math.min(BR * 0.9, it.h * 0.34, it.w / Math.max(2, lab.length * 1.1))); const big = it.h >= BR * 1.8 && it.w >= BR * 2, is = Math.min(BR * 1.1, it.h * 0.3, it.w * 0.4); 
     if (big) fs = Math.min(fs, it.h * 0.24);
     const tx = cx(it), ty = big ? cy(it) + is * 0.5 + fs * 0.55 : cy(it) + fs * 0.36;
-    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.28}" class="cust${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}"/>`
+    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.28}" class="cust${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}"${RT(it)}/>`
       + (big ? `<g transform="translate(${tx - is / 2} ${cy(it) - is * 0.75}) scale(${is / 22})" class="cic">${CIC[ic]}</g>` : '')
       + `<text x="${tx}" y="${ty}" text-anchor="middle" class="cl" font-size="${fs}">${esc(lab)}</text>`; });
   ['door', 'exit'].forEach(k => layer(k).forEach(it => {
@@ -203,11 +206,11 @@ function mapSVG(D, o){
     const anchor = vert ? (it.x + it.w / 2 > W / 2 ? 'end' : 'start') : 'middle';
     s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="door ${k}"/><text x="${tx}" y="${ty}" text-anchor="${anchor}" class="dl" font-size="${fs}">${esc(lab)}</text></g>`;
   }));
-  layer('text').forEach(it => { s += `<text data-g="${it.id}" x="${cx(it)}" y="${cy(it) + it.h * 0.22}" text-anchor="middle" class="tx" font-size="${it.h * 0.62}">${esc(it.lab || '글씨')}</text>`; });
+  layer('text').forEach(it => { s += `<text data-g="${it.id}" x="${cx(it)}" y="${cy(it) + it.h * 0.22}" text-anchor="middle" class="tx" font-size="${it.h * 0.62}"${RT(it)}>${esc(it.lab || '글씨')}</text>`; });
   items.filter(it => HOLDS(it.k) && it.k !== 'custom').forEach(it => {
     const n = numOf(D, it.id), has = it.ws && it.ws.length;
-    if (it.k === 'floor'){ s += `<ellipse data-g="${it.id}" cx="${cx(it)}" cy="${cy(it)}" rx="${it.w / 2}" ry="${it.h / 2}" class="hold floor${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"/>`; if (!has) s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${BR * 0.13}" class="fdot"/>`; return; }   // 62n판: 바닥 자리 = 점선 동그라미
-    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * (it.k === 'hang' ? 0.5 : 0.08)}" class="hold${it.k === 'hang' ? ' hang' : it.k === 'floor' ? ' floor' : ''}${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"/>`;
+    if (it.k === 'floor'){ s += `<ellipse data-g="${it.id}" cx="${cx(it)}" cy="${cy(it)}" rx="${it.w / 2}" ry="${it.h / 2}" class="hold floor${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"${RT(it)}/>`; if (!has) s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${BR * 0.13}" class="fdot"/>`; return; }   // 62n판: 바닥 자리 = 점선 동그라미
+    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * (it.k === 'hang' ? 0.5 : 0.08)}" class="hold${it.k === 'hang' ? ' hang' : it.k === 'floor' ? ' floor' : ''}${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"${RT(it)}/>`;
     if (!n && o.editor) s += `<text x="${cx(it)}" y="${cy(it) + BR * 0.3}" text-anchor="middle" class="empty" font-size="${BR * 0.8}">+</text>`;
   });
   // 동선: 입구 → 1번 → 2번 … → 출구
@@ -227,16 +230,16 @@ function mapSVG(D, o){
     }
     s += `<path d="${path}" class="route" stroke-width="${BR * 0.16}" stroke-dasharray="${BR * 0.5} ${BR * 0.35}" fill="none"/>${arrows}`;
   }
-  order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = cu ? BR * (o.bs || 1) * 0.85 : R(it), cx = t => cu ? t.x + t.w - r * 0.35 : t.x + t.w / 2, cy = t => cu ? t.y + r * 0.35 : t.y + t.h / 2;
+  order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = cu ? BR * (o.bs || 1) * 0.85 : R(it), cp = cu ? rotPt(it, it.x + it.w - r * 0.35, it.y + r * 0.35) : null, cx = t => cu ? cp.x : t.x + t.w / 2, cy = t => cu ? cp.y : t.y + t.h / 2;
     s += `<g class="badge${o.focus === id ? ' focus' : ''}" data-stop="${id}"><circle cx="${cx(it)}" cy="${cy(it)}" r="${r}"/><text x="${cx(it)}" y="${cy(it) + r * 0.36}" text-anchor="middle" font-size="${r * (i >= 9 ? 0.9 : 1.05)}">${i + 1}</text></g>`; });
   if (o.pick) [...o.pick].forEach((id, i) => { const it = itemById(D, id); if (!it) return; s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${R(it) * 1.35}" class="picked"/>`; });
   // 고른 것 테두리 + 누를 곳
-  if (o.sel){ const it = itemById(D, o.sel); if (it){ const g = BR * 0.25; s += `<rect x="${it.x - g}" y="${it.y - g}" width="${it.w + g * 2}" height="${it.h + g * 2}" class="selbox" stroke-width="${sw * 1.6}" stroke-dasharray="${sw * 3} ${sw * 2}"/>`; } }
+  if (o.sel){ const it = itemById(D, o.sel); if (it){ const g = BR * 0.25; s += `<rect x="${it.x - g}" y="${it.y - g}" width="${it.w + g * 2}" height="${it.h + g * 2}" class="selbox" stroke-width="${sw * 1.6}" stroke-dasharray="${sw * 3} ${sw * 2}"${RT(it)}/>`; } }
   if (o.editor){
     const mh = o.minHit || 0;
     items.slice().sort((a, b) => (b.w * b.h) - (a.w * a.h)).forEach(it => {
       const gx = Math.max(0, (mh - it.w) / 2), gy = Math.max(0, (mh - it.h) / 2);
-      s += `<rect class="hit${o.sel === it.id ? ' sel' : ''}" data-id="${it.id}" x="${it.x - gx}" y="${it.y - gy}" width="${it.w + gx * 2}" height="${it.h + gy * 2}"/>`;
+      s += `<rect class="hit${o.sel === it.id ? ' sel' : ''}" data-id="${it.id}" x="${it.x - gx}" y="${it.y - gy}" width="${it.w + gx * 2}" height="${it.h + gy * 2}"${RT(it)}/>`;
     });
   }
   return { vb: `${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2}`, body: s };

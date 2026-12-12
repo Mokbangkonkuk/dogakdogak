@@ -222,6 +222,9 @@ function whereIs(D, wid){ return D.map.items.find(it => (it.ws || []).includes(w
 
 /* ---------- 지도 그리기 (tour/index.html의 drawMap과 같은 모양) ----------
    단위는 cm예요. o: { sel, pick(Set), focus, editor, minHit(cm) } */
+// 62o판: 비스듬히 놓기 — it.r(도)만큼 가운데를 기준으로 돌려 그려요
+const RT = it => it.r ? ` transform="rotate(${it.r} ${it.x + it.w / 2} ${it.y + it.h / 2})"` : '';
+const rotPt = (it, x, y) => { if (!it.r) return { x, y }; const a = it.r * Math.PI / 180, c = it.x + it.w / 2, d = it.y + it.h / 2, dx = x - c, dy = y - d; return { x: c + dx * Math.cos(a) - dy * Math.sin(a), y: d + dx * Math.sin(a) + dy * Math.cos(a) }; };
 const CIC = {   // 62n판: 직접 넣기 아이콘 (이름 보고 자동)
   cam: '<path d="M3 7.5h3.5l1.6-2.5h5.8l1.6 2.5H19a1 1 0 0 1 1 1V17a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="11" cy="12.5" r="3.4"/>',
   mirror: '<ellipse cx="11" cy="9.5" rx="5.5" ry="7"/><path d="M11 16.5v3.5M7.5 20h7M8.6 7.2l2.6-2.4"/>',
@@ -237,18 +240,18 @@ function mapSVG(D, o){
   if (o.editor){ for (let x = 100; x < W; x += 100) s += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" class="grid" stroke-width="${sw * (x % 500 ? 0.5 : 1)}"/>`;
     for (let y = 100; y < H; y += 100) s += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" class="grid" stroke-width="${sw * (y % 500 ? 0.5 : 1)}"/>`; }
   const layer = k => items.filter(it => it.k === k);
-  layer('zone').forEach(it => { s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${BR * 0.3}" class="zone" stroke-width="${sw}" stroke-dasharray="${sw * 4} ${sw * 3}"/>${it.lab ? `<text x="${it.x + BR * 0.4}" y="${it.y + BR * 0.95}" class="zl" font-size="${BR * 0.8}">${esc(it.lab)}</text>` : ''}</g>`; });
+  layer('zone').forEach(it => { s += `<g data-g="${it.id}"${RT(it)}><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${BR * 0.3}" class="zone" stroke-width="${sw}" stroke-dasharray="${sw * 4} ${sw * 3}"/>${it.lab ? `<text x="${it.x + BR * 0.4}" y="${it.y + BR * 0.95}" class="zl" font-size="${BR * 0.8}">${esc(it.lab)}</text>` : ''}</g>`; });
   // 62l판: 입간판은 설치하는 우리만 · 천은 관람객에게 벽으로 보여요
-  if (!o.guest) layer('wall').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="wall"/>`; });
-  layer('cloth').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="${o.guest ? 'wall' : 'cloth'}"/>`; });
+  if (!o.guest) layer('wall').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="wall"${RT(it)}/>`; });
+  layer('cloth').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="${o.guest ? 'wall' : 'cloth'}"${RT(it)}/>`; });
   layer('tv').forEach(it => { const vert = it.h > it.w, fs = BR * 0.7;   // 62d판: 포스터 보여 주는 TV (표시만)
-    s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.2}" class="tv"/><text x="${vert ? it.x + it.w + fs * 0.4 : cx(it)}" y="${vert ? cy(it) + fs * 0.35 : it.y + it.h + fs * 1.05}" text-anchor="${vert ? 'start' : 'middle'}" class="dl" font-size="${fs}">${esc(it.lab || 'TV')}</text></g>`; });
+    s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.2}" class="tv"${RT(it)}/><text x="${vert ? it.x + it.w + fs * 0.4 : cx(it)}" y="${vert ? cy(it) + fs * 0.35 : it.y + it.h + fs * 1.05}" text-anchor="${vert ? 'start' : 'middle'}" class="dl" font-size="${fs}">${esc(it.lab || 'TV')}</text></g>`; });
   // 62n판: 직접 넣기 = 말랑 카드 (테두리 없이 연한 색 · 이름 따라 아이콘) · 작품도 올릴 수 있어요
   layer('custom').forEach(it => { const lab = it.lab || '꾸밈', has = it.ws && it.ws.length, ic = /포토|사진|카메라/.test(lab) ? 'cam' : /거울/.test(lab) ? 'mirror' : 'star';
     let fs = Math.max(BR * 0.45, Math.min(BR * 0.9, it.h * 0.34, it.w / Math.max(2, lab.length * 1.1))); const big = it.h >= BR * 1.8 && it.w >= BR * 2, is = Math.min(BR * 1.1, it.h * 0.3, it.w * 0.4); 
     if (big) fs = Math.min(fs, it.h * 0.24);
     const tx = cx(it), ty = big ? cy(it) + is * 0.5 + fs * 0.55 : cy(it) + fs * 0.36;
-    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.28}" class="cust${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}"/>`
+    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.28}" class="cust${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}"${RT(it)}/>`
       + (big ? `<g transform="translate(${tx - is / 2} ${cy(it) - is * 0.75}) scale(${is / 22})" class="cic">${CIC[ic]}</g>` : '')
       + `<text x="${tx}" y="${ty}" text-anchor="middle" class="cl" font-size="${fs}">${esc(lab)}</text>`; });
   ['door', 'exit'].forEach(k => layer(k).forEach(it => {
@@ -257,11 +260,11 @@ function mapSVG(D, o){
     const anchor = vert ? (it.x + it.w / 2 > W / 2 ? 'end' : 'start') : 'middle';
     s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="door ${k}"/><text x="${tx}" y="${ty}" text-anchor="${anchor}" class="dl" font-size="${fs}">${esc(lab)}</text></g>`;
   }));
-  layer('text').forEach(it => { s += `<text data-g="${it.id}" x="${cx(it)}" y="${cy(it) + it.h * 0.22}" text-anchor="middle" class="tx" font-size="${it.h * 0.62}">${esc(it.lab || '글씨')}</text>`; });
+  layer('text').forEach(it => { s += `<text data-g="${it.id}" x="${cx(it)}" y="${cy(it) + it.h * 0.22}" text-anchor="middle" class="tx" font-size="${it.h * 0.62}"${RT(it)}>${esc(it.lab || '글씨')}</text>`; });
   items.filter(it => HOLDS(it.k) && it.k !== 'custom').forEach(it => {
     const n = numOf(D, it.id), has = it.ws && it.ws.length;
-    if (it.k === 'floor'){ s += `<ellipse data-g="${it.id}" cx="${cx(it)}" cy="${cy(it)}" rx="${it.w / 2}" ry="${it.h / 2}" class="hold floor${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"/>`; if (!has) s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${BR * 0.13}" class="fdot"/>`; return; }   // 62n판: 바닥 자리 = 점선 동그라미
-    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * (it.k === 'hang' ? 0.5 : 0.08)}" class="hold${it.k === 'hang' ? ' hang' : it.k === 'floor' ? ' floor' : ''}${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"/>`;
+    if (it.k === 'floor'){ s += `<ellipse data-g="${it.id}" cx="${cx(it)}" cy="${cy(it)}" rx="${it.w / 2}" ry="${it.h / 2}" class="hold floor${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"${RT(it)}/>`; if (!has) s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${BR * 0.13}" class="fdot"/>`; return; }   // 62n판: 바닥 자리 = 점선 동그라미
+    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * (it.k === 'hang' ? 0.5 : 0.08)}" class="hold${it.k === 'hang' ? ' hang' : it.k === 'floor' ? ' floor' : ''}${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"${RT(it)}/>`;
     if (!n && o.editor) s += `<text x="${cx(it)}" y="${cy(it) + BR * 0.3}" text-anchor="middle" class="empty" font-size="${BR * 0.8}">+</text>`;
   });
   // 동선: 입구 → 1번 → 2번 … → 출구
@@ -281,16 +284,16 @@ function mapSVG(D, o){
     }
     s += `<path d="${path}" class="route" stroke-width="${BR * 0.16}" stroke-dasharray="${BR * 0.5} ${BR * 0.35}" fill="none"/>${arrows}`;
   }
-  order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = cu ? BR * (o.bs || 1) * 0.85 : R(it), cx = t => cu ? t.x + t.w - r * 0.35 : t.x + t.w / 2, cy = t => cu ? t.y + r * 0.35 : t.y + t.h / 2;
+  order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = cu ? BR * (o.bs || 1) * 0.85 : R(it), cp = cu ? rotPt(it, it.x + it.w - r * 0.35, it.y + r * 0.35) : null, cx = t => cu ? cp.x : t.x + t.w / 2, cy = t => cu ? cp.y : t.y + t.h / 2;
     s += `<g class="badge${o.focus === id ? ' focus' : ''}" data-stop="${id}"><circle cx="${cx(it)}" cy="${cy(it)}" r="${r}"/><text x="${cx(it)}" y="${cy(it) + r * 0.36}" text-anchor="middle" font-size="${r * (i >= 9 ? 0.9 : 1.05)}">${i + 1}</text></g>`; });
   if (o.pick) [...o.pick].forEach((id, i) => { const it = itemById(D, id); if (!it) return; s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${R(it) * 1.35}" class="picked"/>`; });
   // 고른 것 테두리 + 누를 곳
-  if (o.sel){ const it = itemById(D, o.sel); if (it){ const g = BR * 0.25; s += `<rect x="${it.x - g}" y="${it.y - g}" width="${it.w + g * 2}" height="${it.h + g * 2}" class="selbox" stroke-width="${sw * 1.6}" stroke-dasharray="${sw * 3} ${sw * 2}"/>`; } }
+  if (o.sel){ const it = itemById(D, o.sel); if (it){ const g = BR * 0.25; s += `<rect x="${it.x - g}" y="${it.y - g}" width="${it.w + g * 2}" height="${it.h + g * 2}" class="selbox" stroke-width="${sw * 1.6}" stroke-dasharray="${sw * 3} ${sw * 2}"${RT(it)}/>`; } }
   if (o.editor || o.hits){
     const mh = o.minHit || 0;
     items.filter(it => o.editor || HOLDS(it.k)).slice().sort((a, b) => (b.w * b.h) - (a.w * a.h)).forEach(it => {
       const gx = Math.max(0, (mh - it.w) / 2), gy = Math.max(0, (mh - it.h) / 2);
-      s += `<rect class="hit${o.sel === it.id ? ' sel' : ''}" data-id="${it.id}" x="${it.x - gx}" y="${it.y - gy}" width="${it.w + gx * 2}" height="${it.h + gy * 2}"/>`;
+      s += `<rect class="hit${o.sel === it.id ? ' sel' : ''}" data-id="${it.id}" x="${it.x - gx}" y="${it.y - gy}" width="${it.w + gx * 2}" height="${it.h + gy * 2}"${RT(it)}/>`;
     });
   }
   return { vb: `${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2}`, body: s };
@@ -631,7 +634,7 @@ function drawTb(){
       : `<span class="tb-t">가로 ${num('w', it.w)} × 세로 ${num('h', it.h)} cm</span>`;
     const canRot = it.k !== 'stand';
     tb.innerHTML = `<span class="tb-k">${tico(it.k, 16)}${esc(K[it.k].name)}</span>${size}<i></i>`
-      + (canRot ? '<button data-a="rot" title="R 키">↻ 돌리기</button>' : '') + '<button data-a="dup">복사</button>'
+      + (canRot ? '<button data-a="rot" title="R 키">↻ 돌리기</button>' : '') + (!['door', 'exit', 'hang'].includes(it.k) ? `<button data-a="tilt" title="Shift + R">${it.r ? '▭ 똑바로' : '⟋ 비스듬히'}</button>` : '') + '<button data-a="dup">복사</button>'
       + (it.k !== 'wall' && it.k !== 'cloth' ? `<button data-a="tb-name">${it.k === 'text' ? '글씨' : '이름'}</button>` : '') + '<button data-a="del" class="red">지우기</button>';
     tb.dataset.id = it.id;
   }
@@ -668,9 +671,9 @@ function drawMap(fit){
   svg.setAttribute('width', w); svg.setAttribute('height', Math.round(w * vbH / vbW));
   const r = mapSVG(S.D, { editor: true, sel: S.sel, pick: S.pick ? new Set(S.pick) : null, minHit: 34 / (w / vbW) });
   const sit = S.sel && !S.pick && !S.place && itemById(S.D, S.sel), hs = 12 / (w / vbW);
-  const rsz = sit && !K[sit.k].fixed && sit.k !== 'text' ? `<rect class="rsz" data-id="${sit.id}" x="${sit.x + sit.w - hs / 2}" y="${sit.y + sit.h - hs / 2}" width="${hs}" height="${hs}" rx="${hs / 5}"/>` : '';
+  const rsz = sit && !K[sit.k].fixed && sit.k !== 'text' && !sit.r ? `<rect class="rsz" data-id="${sit.id}" x="${sit.x + sit.w - hs / 2}" y="${sit.y + sit.h - hs / 2}" width="${hs}" height="${hs}" rx="${hs / 5}"/>` : '';
   const ms = (S.msel || []).map(id => itemById(S.D, id)).filter(Boolean), mp = 6 / (w / vbW);
-  const msv = ms.map(it => `<rect class="msel" x="${it.x - mp}" y="${it.y - mp}" width="${it.w + mp * 2}" height="${it.h + mp * 2}" rx="${mp}"/>`).join('');
+  const msv = ms.map(it => `<rect class="msel" x="${it.x - mp}" y="${it.y - mp}" width="${it.w + mp * 2}" height="${it.h + mp * 2}" rx="${mp}"${RT(it)}/>`).join('');
   svg.setAttribute('viewBox', r.vb); svg.innerHTML = r.body + rsz + msv;
   svg.classList.toggle('placing', !!S.place);
   const h = $('#maphint'), c = {}; S.D.map.items.forEach(it => { c[it.k] = (c[it.k] || 0) + 1; });
@@ -678,7 +681,7 @@ function drawMap(fit){
   if (h) h.textContent = S.pick ? `보는 순서대로 전시대를 눌러 주세요 (${S.pick.length} / ${S.D.order.length})`
     : S.place ? (MAIN_T.includes(S.place) ? '계속 누르면 계속 놓여요 · R 키로 가로 · 세로 돌리기 · Esc로 끝' : '한 번 누르면 놓여요 · R 키로 가로 · 세로 돌리기')
     : ms.length > 1 ? `${ms.length}개 골랐어요 · 끌면 같이 옮겨져요 · Option(Alt) 누른 채 끌면 복사 · 화살표 키로 조금씩`
-    : sit ? '누른 채로 끌면 옮겨져요 · Option(Alt) 누른 채 끌면 복사' + (rsz ? ' · 모서리 □를 끌면 크기가 바뀌어요' : '') + (sit.k !== 'stand' ? ' · R 키로 돌리기' : '') + ' · 빈 곳을 누르면 선택이 풀려요'
+    : sit ? '누른 채로 끌면 옮겨져요 · Option(Alt) 누른 채 끌면 복사' + (rsz ? ' · 모서리 □를 끌면 크기가 바뀌어요' : '') + (sit.k !== 'stand' ? ' · R 키로 돌리기 · Shift+R 비스듬히' : '') + ' · 빈 곳을 누르면 선택이 풀려요'
     : (cnt || '아직 아무것도 없어요') + ' · 빈 곳을 끌면 여러 개 골라요 · 숫자는 관람 순서예요';
   drawTools(); requestAnimationFrame(drawTb);
 }
@@ -1383,6 +1386,7 @@ function wire(){
       if (k === 'pick-done') return S.pick && S.pick.length ? pickDone() : (S.pick = null, drawMap(), drawOrder());
       if (k === 'pick-cancel'){ S.pick = null; drawMap(); drawOrder(); return; }
       const it = S.sel && itemById(S.D, S.sel);
+      if (k === 'tilt' && it){ snap(); it.r = it.r ? 0 : 45; if (!it.r) delete it.r; markDirty(); drawMap(); drawSel(); return toast(it.r ? '비스듬히 (45°) 놓았어요 · ↻ 돌리기와 같이 쓰면 반대쪽으로' : '똑바로 놓았어요'); }   // 62o판
       if (k === 'rot' && it){ snap(); const cx = it.x + it.w / 2, cy = it.y + it.h / 2; [it.w, it.h] = [it.h, it.w]; it.x = snap10(cx - it.w / 2); it.y = snap10(cy - it.h / 2); markDirty(); drawMap(); drawSel(); return; }
       if (k === 'dup' && it){ snap(); const c = Object.assign(clone(it), { id: uid(), x: it.x + 20, y: it.y + 20 }); if (c.ws) c.ws = []; S.D.map.items.push(c); S.sel = c.id; markDirty(); drawMap(); drawSel(); drawOrder(); return; }
       if (k === 'del' && it){ snap(); S.D.map.items = S.D.map.items.filter(x => x.id !== it.id); S.sel = null; normalize(S.D, S.works); markDirty(); drawMap(); drawSel(); drawOrder(); toast('지웠어요. ↶ 단추로 되돌릴 수 있어요'); return; }
@@ -1445,6 +1449,7 @@ function wire(){
     if (host && !host.hidden && S.tab === 'map' && e.code === 'KeyR' && !e.metaKey && !e.ctrlKey && !e.altKey){
       const ae = root.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
       if (S.place){ e.preventDefault(); return placeRotate(); }
+      if (S.sel && e.shiftKey){ const b = $('#seltb [data-a="tilt"]'); if (b){ e.preventDefault(); b.click(); } return; }   // 62o판: Shift + R = 비스듬히
       if (S.sel){ const b = $('#seltb [data-a="rot"]'); if (b){ e.preventDefault(); b.click(); } return; }
     }
     if (host && !host.hidden && S.tab === 'map' && !S.place && !S.pick){
@@ -1572,7 +1577,7 @@ svg .rsz{fill:#fff;stroke:var(--plhi);stroke-width:2;vector-effect:non-scaling-s
 .placebar button{border:0;border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;padding:6px 13px;cursor:pointer;min-height:32px}
 .mapguide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;pointer-events:none;background:var(--card);border-radius:20px;box-shadow:0 12px 30px rgba(30,45,38,.14);padding:18px 22px;display:flex;flex-direction:column;gap:9px;font-size:14px;color:var(--ink);max-width:calc(100% - 24px)}
 .mapguide span{display:flex;gap:8px;align-items:flex-start;line-height:1.45}.mapguide i{flex:none;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:11px;font-style:normal;font-weight:800;display:grid;place-items:center;margin-top:1px}
-.seltb{position:absolute;z-index:4;display:flex;align-items:center;flex-wrap:nowrap;background:var(--card);border-radius:14px;box-shadow:0 10px 28px rgba(30,45,38,.2),0 0 0 1px var(--line);padding:3px 4px;flex-wrap:wrap;max-width:min(480px,calc(100% - 12px))}
+.seltb{position:absolute;z-index:4;display:flex;align-items:center;flex-wrap:nowrap;background:var(--card);border-radius:14px;box-shadow:0 10px 28px rgba(30,45,38,.2),0 0 0 1px var(--line);padding:3px 4px;flex-wrap:wrap;max-width:min(580px,calc(100% - 12px))}
 .seltb .tb-k{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;padding:0 8px 0 6px;color:var(--ink)}
 .seltb .tb-t{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted);padding:0 6px}
 .seltb i{width:1px;height:20px;background:var(--line);margin:0 2px}
