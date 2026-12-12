@@ -308,7 +308,7 @@ async function call(fn, ...args){
 const tourUrl = () => DG.SITE + 'tour/?s=' + encodeURIComponent(X.exhId);
 
 /* ---------- 상태 ---------- */
-const S = { A: null, D: null, tab: 'intro', sel: null, zoom: 1, pick: null, undo: [], dirty: false, theme: null, multi: false, works: [] };
+const S = { plSort: (() => { try { return localStorage.getItem('dg_pl_sort') || 'in'; } catch (e){ return 'in'; } })(), A: null, D: null, tab: 'intro', sel: null, zoom: 1, pick: null, undo: [], dirty: false, theme: null, multi: false, works: [] };
 const draftKey = () => 'dg_ga_draft_' + (LIVE ? '' : 'demo_') + X.exhId;
 function markDirty(){ S.dirty = true; lsSet(draftKey(), { at: (S.A && S.A.guide && S.A.guide.at) || 0, t: Date.now(), d: S.D }); drawStatus(); }
 function snap(){ S.undo.push(JSON.stringify({ map: S.D.map, order: S.D.order })); if (S.undo.length > 40) S.undo.shift(); }
@@ -837,17 +837,27 @@ const plTitle = (D, it) => { const n = numOf(D, it.id); return n ? `${n}번 ${it
 const plAct = it => it.k === 'hang' ? '걸기' : it.k === 'floor' ? '놓기' : '올리기';
 function plTile(w){ let h = 0; for (const ch of String(w.id)) h = (h * 31 + ch.charCodeAt(0)) % 997; const c = String(w.t || '?').trim().charAt(0) || '?'; return `<span class="pl-tile t${h % 3}" aria-hidden="true">${esc(c)}</span>`; }
 function plHolders(D){ const ord = D.order.map(id => itemById(D, id)).filter(Boolean); return ord.concat(D.map.items.filter(it => HOLDS(it.k) && !D.order.includes(it.id)).sort((a, b) => a.y - b.y || a.x - b.x)); }
-const plWorksOf = it => (it.ws || []).map(id => S.works.find(w => w.id === id)).filter(Boolean);
+const plWorksOf = it => plSorted((it.ws || []).map(id => S.works.find(w => w.id === id)).filter(Boolean));
+/* 62q판: 작품 크기 (출품서 mm → cm) · 정렬 */
+const cm = v => { const c = Math.round(v) / 10; return String(Math.round(c * 10) / 10); };
+const plFoot = w => (w.objs || []).reduce((t, o) => t + (o.w || 0) * (o.d || 0), 0);
+function plSize(w){ const os = (w.objs || []).filter(o => o.w && o.d && o.h); if (!os.length) return '';
+  const b = os.slice().sort((a, c) => c.w * c.d - a.w * a.d)[0], t = `가로 ${cm(b.w)} · 세로 ${cm(b.d)} · 높이 ${cm(b.h)} cm`;
+  return os.length > 1 ? `${os.length}개 · 큰 것 ${t}` : t; }
+const PL_SORT = [['in', '출품순'], ['big', '큰 것부터'], ['small', '작은 것부터'], ['name', '이름순']];
+function plSorted(L){ const k = S.plSort || 'in'; if (k === 'in') return L; const r = L.slice();
+  if (k === 'name') return r.sort((a, b) => String(a.t || '').localeCompare(String(b.t || ''), 'ko'));
+  return r.sort((a, b) => k === 'big' ? plFoot(b) - plFoot(a) : plFoot(a) - plFoot(b)); }
 function plRow(w, act){
   if (act === 'out') return `<div class="pl-row">${plTile(w)}<div class="grow"><b>${esc(w.t || '(제목 없음)')}</b><span class="muted small">${esc(whoText(w))}</span></div><button class="pl-chip red" data-pl="out" data-wid="${esc(w.id)}">빼기</button></div>`;
   /* 62e판: 카드를 끌어서 지도 자리에 놓아요 (휴대폰은 꾹 눌러 들기) · 눌러서 고른 뒤 자리를 눌러도 돼요 */
   return `<div class="pl-row pl-drag${act === 'pick' ? ' todo' : ''}${S.plPick === w.id ? ' picked' : ''}" data-wid="${esc(w.id)}" tabindex="0" role="button" aria-pressed="${S.plPick === w.id}" aria-label="${esc(w.t || '작품')} · 끌어서 자리에 놓기">`
-    + `${plTile(w)}<div class="grow"><b>${esc(w.t || '(제목 없음)')}</b><span class="muted small">${esc(whoText(w))}</span></div><span class="pl-hd" aria-hidden="true">⠿</span></div>`;
+    + `${plTile(w)}<div class="grow"><b>${esc(w.t || '(제목 없음)')}</b><span class="muted small">${esc(whoText(w))}</span>${plSize(w) ? `<span class="pl-sz">${esc(plSize(w))}</span>` : ''}</div><span class="pl-hd" aria-hidden="true">⠿</span></div>`;
 }
 function tabPlace(){
   const D = S.D, W = S.works, hs = plHolders(D);
   if (!hs.length){ $('#tab').innerHTML = `<div class="card pl-none"><b>먼저 전시대 · 벽 걸이 자리를 그려 주세요</b><p class="muted small" style="margin:6px 0 12px">전시회장 지도에 전시대 · 테이블 · 벽 걸이 · 바닥 자리를 놓으면, 여기서 작품마다 자리를 정해요. 벽 한 곳에 여러 점 걸 수 있어요.</p><button class="btn primary sm" data-a="go-map">✎ 전시대 · 벽 그리기</button></div>`; return; }
-  const left = W.filter(w => !whereIs(D, w.id)), placed = W.length - left.length, pct = W.length ? Math.round(placed / W.length * 100) : 0;
+  const left = plSorted(W.filter(w => !whereIs(D, w.id))), placed = W.length - left.length, pct = W.length ? Math.round(placed / W.length * 100) : 0;
   const m = mapSVG(D, { hits: true, minHit: Math.max(D.map.W, D.map.H) / 16, focus: S.plSheet && S.plSheet.h });
   const grp = it => { const n = numOf(D, it.id), ws = plWorksOf(it);
     if (!ws.length) return `<div class="pl-emp" data-drop-h="${it.id}"><span class="pl-no off">${n || ''}</span><b>${esc(plTitle(D, it))}</b><span class="muted small">비어 있음</span><span class="sp"></span><button class="pl-add" data-pl="add" data-h="${it.id}">+ ${plAct(it)}</button></div>`;
@@ -859,6 +869,7 @@ function tabPlace(){
     <div class="pl-r">
       <div class="pl-prog"><b>${placed}</b><span class="muted small">/ ${W.length}점 놓음</span><span class="pl-bar"><i style="width:${pct}%"></i></span>${W.length ? (left.length ? `<span class="pl-left">남은 ${left.length}점</span>` : '<span class="pl-done">다 놓았어요</span>') : ''}</div>
       <p class="pl-tip">${S.plPick ? '놓을 자리를 지도에서 눌러요 · 다시 누르면 취소' : '작품을 끌어서 지도 자리에 놓아요 · 눌러서 고른 뒤 자리를 눌러도 돼요'}</p>
+      ${W.length > 1 ? `<div class="pl-sort" role="group" aria-label="작품 정렬">${PL_SORT.map(([k, t]) => `<button data-pl="sort" data-s="${k}" aria-pressed="${(S.plSort || 'in') === k}">${t}</button>`).join('')}</div>` : ''}
       <div class="pl-out" data-drop-out="1">${left.length ? `<div class="pl-sec hi">자리 정할 작품 ${left.length}점</div>${left.map(w => plRow(w, 'pick')).join('')}` : `<div class="pl-sec">자리 정할 작품 없음 · 여기로 끌면 자리에서 빠져요</div>`}</div>
       <div class="pl-sec"><span>자리별</span><span class="sp"></span><span class="pl-sub">관람 순서대로</span></div>
       ${hs.filter(it => (it.ws || []).length).map(grp).join('')}
@@ -965,6 +976,7 @@ function plClick(b){
   if (k === 'close') return tabPlace(S.plSheet = null);
   if (k === 'pick'){ S.plPick = S.plPick === w ? null : w; return tabPlace(); }
   if (k === 'unpick'){ S.plPick = null; return tabPlace(); }
+  if (k === 'sort'){ S.plSort = b.dataset.s; try { localStorage.setItem('dg_pl_sort', S.plSort); } catch (e){} return tabPlace(); }
   if (k === 'add') return plSheet({ k: 'add', h });
   if (k === 'to'){ plMove(o.wid, h); S.plSheet = null; tabPlace(); return toast(`${plTitle(S.D, itemById(S.D, h))}에 놓았어요`); }
   if (k === 'choose'){ plMove(w, o.h); S.plSheet = { k: 'hold', h: o.h }; tabPlace(); return toast(K[(itemById(S.D, o.h) || {}).k || 'stand'].one ? '놓았어요' : '놓았어요 · 더 고르려면 [+ 작품]'); }
@@ -1634,6 +1646,8 @@ svg .hold.hang{fill:var(--line);stroke:none}svg .hold.hang.has{fill:var(--hang)}
 .pl-bar{flex:1;height:8px;border-radius:4px;background:var(--line);margin:0 10px 0 8px;min-width:40px}.pl-bar i{display:block;height:100%;border-radius:4px;background:var(--accent);position:relative;min-width:8px}
 .pl-bar i::after{content:"";position:absolute;right:-8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--card);box-shadow:0 0 0 3px var(--accent),0 2px 6px rgba(0,0,0,.15)}
 .pl-left,.pl-hi{color:var(--plhi);font-weight:700}.pl-left{font-size:12.5px}.pl-done{color:var(--accent);font-weight:700;font-size:12.5px}
+.pl-sz{display:block;margin-top:2px;font-size:12px;font-weight:600;color:var(--accent)}
+.pl-sort{display:flex;flex-wrap:wrap;gap:6px;margin:2px 2px 0}.pl-sort button{border:0;background:var(--card);box-shadow:0 0 0 1px var(--line);border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer}.pl-sort button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent,#fff);box-shadow:none}
 .pl-sec{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--muted);margin:12px 4px 0}.pl-sec.hi{color:var(--plhi)}.pl-sub{font-weight:500;letter-spacing:0}
 .pl-row{display:flex;align-items:center;gap:11px;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 5px 16px var(--shd)}
 .pl-row .grow b,.pl-opt .grow b{display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl-row .grow .muted,.pl-opt .grow .muted{display:block}
