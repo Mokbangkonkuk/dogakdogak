@@ -634,7 +634,7 @@ function drawTb(){
       : `<span class="tb-t">가로 ${num('w', it.w)} × 세로 ${num('h', it.h)} cm</span>`;
     const canRot = it.k !== 'stand';
     tb.innerHTML = `<span class="tb-k">${tico(it.k, 16)}${esc(K[it.k].name)}</span>${size}<i></i>`
-      + (canRot ? '<button data-a="rot" title="R 키">↻ 돌리기</button>' : '') + (!['door', 'exit', 'hang'].includes(it.k) ? `<span class="tb-tilt"><button data-a="tilt" data-r="315" title="왼쪽 위로 기울이기" aria-pressed="${it.r === 315}">⟋</button><button data-a="tilt" data-r="45" title="오른쪽 위로 기울이기" aria-pressed="${it.r === 45}">⟍</button>${it.r ? '<button data-a="tilt" data-r="0" title="똑바로">▭</button>' : ''}</span>` : '') + '<button data-a="dup">복사</button>'
+      + (canRot ? '<button data-a="rot" title="R 키">↻ 돌리기</button>' : '') + (!['door', 'exit', 'hang'].includes(it.k) ? `<button data-a="tilt" title="누를 때마다 45°씩 · Shift + R">⟳ 기울이기</button>` : '') + '<button data-a="dup">복사</button>'
       + (it.k !== 'wall' && it.k !== 'cloth' ? `<button data-a="tb-name">${it.k === 'text' ? '글씨' : '이름'}</button>` : '') + '<button data-a="del" class="red">지우기</button>';
     tb.dataset.id = it.id;
   }
@@ -1400,7 +1400,10 @@ function wire(){
       if (k === 'pick-done') return S.pick && S.pick.length ? pickDone() : (S.pick = null, drawMap(), drawOrder());
       if (k === 'pick-cancel'){ S.pick = null; drawMap(); drawOrder(); return; }
       const it = S.sel && itemById(S.D, S.sel);
-      if (k === 'tilt' && it){ snap(); const want = +a.dataset.r; it.r = it.r === want ? 0 : want; if (!it.r) delete it.r; markDirty(); drawMap(); drawSel(); return toast(it.r ? '비스듬히 놓았어요 · 같은 단추를 한 번 더 누르면 똑바로' : '똑바로 놓았어요'); }   // 62s판: 양쪽으로
+      if (k === 'tilt' && it){ snap();   // 62t판: 누를 때마다 45°씩 돌아요 (0 → 45 → 90 → 135 → 처음)
+        if (it.r && it.r !== 45) delete it.r;   // 예전 판(⟋ = 315°)은 다음이 똑바로
+        else if (it.r){ const cx0 = it.x + it.w / 2, cy0 = it.y + it.h / 2; delete it.r; [it.w, it.h] = [it.h, it.w]; it.x = cx0 - it.w / 2; it.y = cy0 - it.h / 2; } else it.r = 45;
+        markDirty(); drawMap(); drawSel(); return; }
       if (k === 'rot' && it){ snap(); const cx = it.x + it.w / 2, cy = it.y + it.h / 2; [it.w, it.h] = [it.h, it.w]; it.x = snap10(cx - it.w / 2); it.y = snap10(cy - it.h / 2); markDirty(); drawMap(); drawSel(); return; }
       if (k === 'dup' && it){ snap(); const c = Object.assign(clone(it), { id: uid(), x: it.x + 20, y: it.y + 20 }); if (c.ws) c.ws = []; S.D.map.items.push(c); S.sel = c.id; markDirty(); drawMap(); drawSel(); drawOrder(); return; }
       if (k === 'del' && it){ snap(); S.D.map.items = S.D.map.items.filter(x => x.id !== it.id); S.sel = null; normalize(S.D, S.works); markDirty(); drawMap(); drawSel(); drawOrder(); toast('지웠어요. ↶ 단추로 되돌릴 수 있어요'); return; }
@@ -1463,7 +1466,7 @@ function wire(){
     if (host && !host.hidden && S.tab === 'map' && e.code === 'KeyR' && !e.metaKey && !e.ctrlKey && !e.altKey){
       const ae = root.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
       if (S.place){ e.preventDefault(); return placeRotate(); }
-      if (S.sel && e.shiftKey){ const it = itemById(S.D, S.sel), nx = !it || !it.r ? '45' : it.r === 45 ? '315' : '0', b = $(`#seltb [data-a="tilt"][data-r="${nx}"]`) || $('#seltb [data-a="tilt"][data-r="45"]'); if (b && it){ e.preventDefault(); if (nx === '0'){ snap(); delete it.r; markDirty(); drawMap(); drawSel(); } else b.click(); } return; }   // 62s판: Shift + R = ⟍ → ⟋ → 똑바로
+      if (S.sel && e.shiftKey){ const b = $('#seltb [data-a="tilt"]'); if (b){ e.preventDefault(); b.click(); } return; }   // 62t판: Shift + R = 45° 더
       if (S.sel){ const b = $('#seltb [data-a="rot"]'); if (b){ e.preventDefault(); b.click(); } return; }
     }
     if (host && !host.hidden && S.tab === 'map' && !S.place && !S.pick){
