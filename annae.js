@@ -268,7 +268,7 @@ function mapSVG(D, o){
     if (!n && o.editor) s += `<text x="${cx(it)}" y="${cy(it) + BR * 0.3}" text-anchor="middle" class="empty" font-size="${BR * 0.8}">+</text>`;
   });
   // 동선: 입구 → 1번 → 2번 … → 출구
-  if (M.route !== false && order.length){
+  if (M.route !== false && order.length && !o.noRoute){
     const door = layer('door')[0], exit = layer('exit')[0];
     const pts = [];
     if (door) pts.push({ x: cx(door), y: cy(door), r: 0 });
@@ -284,7 +284,7 @@ function mapSVG(D, o){
     }
     s += `<path d="${path}" class="route" stroke-width="${BR * 0.16}" stroke-dasharray="${BR * 0.5} ${BR * 0.35}" fill="none"/>${arrows}`;
   }
-  order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = cu ? BR * (o.bs || 1) * 0.85 : R(it), cp = cu ? rotPt(it, it.x + it.w - r * 0.35, it.y + r * 0.35) : null, cx = t => cu ? cp.x : t.x + t.w / 2, cy = t => cu ? cp.y : t.y + t.h / 2;
+  if (!o.noRoute) order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = cu ? BR * (o.bs || 1) * 0.85 : R(it), cp = cu ? rotPt(it, it.x + it.w - r * 0.35, it.y + r * 0.35) : null, cx = t => cu ? cp.x : t.x + t.w / 2, cy = t => cu ? cp.y : t.y + t.h / 2;
     s += `<g class="badge${o.focus === id ? ' focus' : ''}" data-stop="${id}"><circle cx="${cx(it)}" cy="${cy(it)}" r="${r}"/><text x="${cx(it)}" y="${cy(it) + r * 0.36}" text-anchor="middle" font-size="${r * (i >= 9 ? 0.9 : 1.05)}">${i + 1}</text></g>`; });
   if (o.pick) [...o.pick].forEach((id, i) => { const it = itemById(D, id); if (!it) return; s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${R(it) * 1.35}" class="picked"/>`; });
   // 고른 것 테두리 + 누를 곳
@@ -833,10 +833,11 @@ function pickDone(){ const D = S.D; snap(); D.order = S.pick.concat(D.order.filt
 
 /* ---------- 작품 탭 ---------- */
 /* ---------- 62판: 작품 배치 (전시회 ④단계) — 자리별 목록 + 지도 눌러 자리 열기 ---------- */
-const plTitle = (D, it) => { const n = numOf(D, it.id); return n ? `${n}번 ${it.lab || K[it.k].name}` : placeName(D, it); };
+const plTitle = (D, it) => { if (it.lab) return it.lab; const same = plHolders(D).filter(x => x.k === it.k && !x.lab); return same.length > 1 ? `${K[it.k].name} ${same.indexOf(it) + 1}` : K[it.k].name; };   // 62r판: 작품 배치는 관람 번호 없이 (관람 순서는 나중에)
+const plIc = it => `<span class="pl-no ic">${tico(it.k, 15)}</span>`;
 const plAct = it => it.k === 'hang' ? '걸기' : it.k === 'floor' ? '놓기' : '올리기';
 function plTile(w){ let h = 0; for (const ch of String(w.id)) h = (h * 31 + ch.charCodeAt(0)) % 997; const c = String(w.t || '?').trim().charAt(0) || '?'; return `<span class="pl-tile t${h % 3}" aria-hidden="true">${esc(c)}</span>`; }
-function plHolders(D){ const ord = D.order.map(id => itemById(D, id)).filter(Boolean); return ord.concat(D.map.items.filter(it => HOLDS(it.k) && !D.order.includes(it.id)).sort((a, b) => a.y - b.y || a.x - b.x)); }
+function plHolders(D){ return D.map.items.filter(it => HOLDS(it.k)).sort((a, b) => Math.round(a.y / 50) - Math.round(b.y / 50) || a.x - b.x); }   // 62r판: 지도 위쪽 → 왼쪽부터
 const plWorksOf = it => plSorted((it.ws || []).map(id => S.works.find(w => w.id === id)).filter(Boolean));
 /* 62q판: 작품 크기 (출품서 mm → cm) · 정렬 */
 const cm = v => { const c = Math.round(v) / 10; return String(Math.round(c * 10) / 10); };
@@ -858,24 +859,24 @@ function tabPlace(){
   const D = S.D, W = S.works, hs = plHolders(D);
   if (!hs.length){ $('#tab').innerHTML = `<div class="card pl-none"><b>먼저 전시대 · 벽 걸이 자리를 그려 주세요</b><p class="muted small" style="margin:6px 0 12px">전시회장 지도에 전시대 · 테이블 · 벽 걸이 · 바닥 자리를 놓으면, 여기서 작품마다 자리를 정해요. 벽 한 곳에 여러 점 걸 수 있어요.</p><button class="btn primary sm" data-a="go-map">✎ 전시대 · 벽 그리기</button></div>`; return; }
   const left = plSorted(W.filter(w => !whereIs(D, w.id))), placed = W.length - left.length, pct = W.length ? Math.round(placed / W.length * 100) : 0;
-  const m = mapSVG(D, { hits: true, minHit: Math.max(D.map.W, D.map.H) / 16, focus: S.plSheet && S.plSheet.h });
+  const m = mapSVG(D, { hits: true, noRoute: true, minHit: Math.max(D.map.W, D.map.H) / 16, focus: S.plSheet && S.plSheet.h });
   const grp = it => { const n = numOf(D, it.id), ws = plWorksOf(it);
-    if (!ws.length) return `<div class="pl-emp" data-drop-h="${it.id}"><span class="pl-no off">${n || ''}</span><b>${esc(plTitle(D, it))}</b><span class="muted small">비어 있음</span><span class="sp"></span><button class="pl-add" data-pl="add" data-h="${it.id}">+ ${plAct(it)}</button></div>`;
-    return `<div class="pl-gh" data-drop-h="${it.id}"><span class="pl-no">${n || ''}</span><b>${esc(plTitle(D, it))}</b><span class="muted small">${ws.length}점${K[it.k].one ? '' : ' · 여러 점'}</span><span class="sp"></span><button class="pl-add" data-pl="add" data-h="${it.id}">+ ${plAct(it)}</button></div>${ws.map(w => plRow(w, 'move')).join('')}`; };
+    if (!ws.length) return `<div class="pl-emp" data-drop-h="${it.id}">${plIc(it)}<b>${esc(plTitle(D, it))}</b><span class="muted small">비어 있음</span><span class="sp"></span><button class="pl-add" data-pl="add" data-h="${it.id}">+ ${plAct(it)}</button></div>`;
+    return `<div class="pl-gh" data-drop-h="${it.id}">${plIc(it)}<b>${esc(plTitle(D, it))}</b><span class="muted small">${ws.length}점${K[it.k].one ? '' : ' · 여러 점'}</span><span class="sp"></span><button class="pl-add" data-pl="add" data-h="${it.id}">+ ${plAct(it)}</button></div>${ws.map(w => plRow(w, 'move')).join('')}`; };
   $('#tab').innerHTML = `<div class="pl">
     <div class="pl-l"><div class="pl-mapc">${S.plPick ? `<div class="pl-pickbar">${esc((W.find(w => w.id === S.plPick) || {}).t || '작품')} · 놓을 자리를 눌러요<button data-pl="unpick">취소</button></div>` : ''}<svg id="plmap" viewBox="${m.vb}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="전시회장 지도 · 자리를 누르면 열려요">${m.body}</svg></div>
-      <div class="pl-leg"><span><i class="lg-st"></i>전시대 · 테이블</span><span><i class="lg-hg"></i>벽 걸이 자리</span><span><i class="lg-fl"></i>바닥 자리</span><span><i class="lg-no">3</i>관람 순서</span></div>
+      <div class="pl-leg"><span><i class="lg-st"></i>전시대 · 테이블</span><span><i class="lg-hg"></i>벽 걸이 자리</span><span><i class="lg-fl"></i>바닥 자리</span></div>
       <p class="muted small" style="margin:4px 4px 0">지도에서 자리를 누르면 그 자리가 열려요</p></div>
     <div class="pl-r">
       <div class="pl-prog"><b>${placed}</b><span class="muted small">/ ${W.length}점 놓음</span><span class="pl-bar"><i style="width:${pct}%"></i></span>${W.length ? (left.length ? `<span class="pl-left">남은 ${left.length}점</span>` : '<span class="pl-done">다 놓았어요</span>') : ''}</div>
       <p class="pl-tip">${S.plPick ? '놓을 자리를 지도에서 눌러요 · 다시 누르면 취소' : '작품을 끌어서 지도 자리에 놓아요 · 눌러서 고른 뒤 자리를 눌러도 돼요'}</p>
       ${W.length > 1 ? `<div class="pl-sort" role="group" aria-label="작품 정렬">${PL_SORT.map(([k, t]) => `<button data-pl="sort" data-s="${k}" aria-pressed="${(S.plSort || 'in') === k}">${t}</button>`).join('')}</div>` : ''}
       <div class="pl-out" data-drop-out="1">${left.length ? `<div class="pl-sec hi">자리 정할 작품 ${left.length}점</div>${left.map(w => plRow(w, 'pick')).join('')}` : `<div class="pl-sec">자리 정할 작품 없음 · 여기로 끌면 자리에서 빠져요</div>`}</div>
-      <div class="pl-sec"><span>자리별</span><span class="sp"></span><span class="pl-sub">관람 순서대로</span></div>
+      <div class="pl-sec"><span>자리별</span><span class="sp"></span><span class="pl-sub">지도 위쪽부터</span></div>
       ${hs.filter(it => (it.ws || []).length).map(grp).join('')}
       ${(() => { const E = hs.filter(it => !(it.ws || []).length); if (!E.length) return ''; if (E.length <= 3) return E.map(grp).join('');
         return `<button class="pl-emp pl-more" data-a="pl-emp" aria-expanded="${!!S.plEmp}"><span class="pl-no off"></span><b>빈 자리 ${E.length}곳</b><span class="muted small">${E.filter(it => it.k === 'hang').length ? `벽 걸이 ${E.filter(it => it.k === 'hang').length} · ` : ''}전시대 · 테이블 ${E.filter(it => it.k !== 'hang').length}</span><span class="sp"></span><span class="pl-add">${S.plEmp ? '접기 ▴' : '펼치기 ▾'}</span></button>${S.plEmp ? E.map(grp).join('') : ''}`; })()}
-      ${W.length ? '' : '<p class="muted small" style="margin:6px 4px">아직 들어온 출품 기획서가 없어요.</p>'}
+      ${W.length ? `<div class="pl-next"><div class="grow"><b>관람 순서는 나중에</b><span class="muted small">작품을 다 놓은 뒤 지도에서 보는 순서를 정해요</span></div><button class="btn${left.length ? '' : ' primary'} sm" data-a="go-order">관람 순서 정하기 →</button></div>` : '<p class="muted small" style="margin:6px 4px">아직 들어온 출품 기획서가 없어요.</p>'}
     </div></div>
   <div class="pl-sheet" id="plsheet" hidden></div>`;
   if (S.plSheet) plSheet(S.plSheet);
@@ -887,15 +888,15 @@ function plSheet(o){
   if (o.k === 'pick'){ const w = W.find(x => x.id === o.wid); if (!w) return plSheet(null); const at = whereIs(D, w.id);
     head = `${plTile(w)}<div class="grow"><b>${esc(w.t || '(제목 없음)')}</b><span class="muted small">${at ? esc(plTitle(D, at)) + '에서 옮기기' : '어디에 놓을까요?'}</span></div>`;
     body = plHolders(D).map(it => { const n = numOf(D, it.id), c = (it.ws || []).length, me = !!at && at.id === it.id;
-      return `<button class="pl-opt${me ? ' on' : ''}" data-pl="to" data-h="${it.id}" ${me ? 'disabled' : ''}><span class="pl-no${c ? '' : ' off'}">${n || ''}</span><b class="grow">${esc(plTitle(D, it))}</b><span class="muted small">${me ? '지금 여기' : K[it.k].one ? (c ? '바꾸기' : '비어 있음 · 한 점') : (c ? c + '점 · 더 놓기' : '비어 있음 · 여러 점')}</span></button>`; }).join('')
+      return `<button class="pl-opt${me ? ' on' : ''}" data-pl="to" data-h="${it.id}" ${me ? 'disabled' : ''}>${plIc(it)}<b class="grow">${esc(plTitle(D, it))}</b><span class="muted small">${me ? '지금 여기' : K[it.k].one ? (c ? '바꾸기' : '비어 있음 · 한 점') : (c ? c + '점 · 더 놓기' : '비어 있음 · 여러 점')}</span></button>`; }).join('')
       + (at ? `<button class="pl-opt out" data-pl="out" data-wid="${esc(w.id)}">자리에서 빼기</button>` : ''); }
   else if (o.k === 'hold'){ const it = itemById(D, o.h); if (!it) return plSheet(null); const n = numOf(D, it.id), ws = plWorksOf(it);
-    head = `<span class="pl-no${ws.length ? '' : ' off'}">${n || ''}</span><div class="grow"><b>${esc(it.lab || K[it.k].name)}</b><span class="muted small">${n ? `관람 순서 ${n}번째 · ` : ''}작품 ${ws.length}점 · ${K[it.k].one ? '한 점만' : '여러 점 놓을 수 있어요'}</span></div>`;
+    head = `${plIc(it)}<div class="grow"><b>${esc(it.lab || K[it.k].name)}</b><span class="muted small">작품 ${ws.length}점 · ${K[it.k].one ? '한 점만' : '여러 점 놓을 수 있어요'}</span></div>`;
     body = (ws.length ? ws.map(w => plRow(w, 'out')).join('') : '<p class="muted small" style="margin:2px 4px">아직 작품이 없어요.</p>')
       + (K[it.k].one && ws.length ? '' : `<button class="btn primary pl-wide" data-pl="add" data-h="${it.id}">+ 작품 ${plAct(it)}</button>`); }
   else if (o.k === 'add'){ const it = itemById(D, o.h); if (!it) return plSheet(null);
     const L = W.slice().sort((a, b) => (whereIs(D, a.id) ? 1 : 0) - (whereIs(D, b.id) ? 1 : 0));
-    head = `<span class="pl-no">${numOf(D, it.id) || ''}</span><div class="grow"><b>${esc(plTitle(D, it))}</b><span class="muted small">${it.k === 'hang' ? '걸' : it.k === 'floor' ? '놓을' : '올릴'} 작품을 골라요 · ${K[it.k].one ? '한 점만' : '여러 점 가능'}</span></div>`;
+    head = `${plIc(it)}<div class="grow"><b>${esc(plTitle(D, it))}</b><span class="muted small">${it.k === 'hang' ? '걸' : it.k === 'floor' ? '놓을' : '올릴'} 작품을 골라요 · ${K[it.k].one ? '한 점만' : '여러 점 가능'}</span></div>`;
     body = L.length ? L.map(w => { const at = whereIs(D, w.id), me = !!at && at.id === it.id;
       return `<button class="pl-opt${me ? ' on' : ''}" data-pl="choose" data-wid="${esc(w.id)}" ${me ? 'disabled' : ''}>${plTile(w)}<span class="grow"><b>${esc(w.t || '(제목 없음)')}</b><span class="muted small">${esc(whoText(w))}</span></span><span class="small ${me || at ? 'muted' : 'pl-hi'}">${me ? '여기 있음' : at ? esc(plTitle(D, at)) : '자리 없음'}</span></button>`; }).join('')
       : '<p class="muted small">아직 들어온 출품 기획서가 없어요.</p>'; }
@@ -1324,6 +1325,7 @@ function wire(){
       if (k === 'unpub'){ if (!a.classList.contains('armed')){ a.classList.add('armed'); a.textContent = '한 번 더 누르면 공개를 내려요'; setTimeout(() => { if (a.isConnected){ a.classList.remove('armed'); a.textContent = '공개 내리기'; } }, 3000); return; } return save(false); }
       if (k === 'refresh') return refresh();
       if (k === 'pl-emp'){ S.plEmp = !S.plEmp; return tabPlace(); }
+      if (k === 'go-order'){ S.tab = 'map'; S.sel = null; S.pick = null; S.multi = false; S.plSheet = null; if (DG.route) DG.route({ v: 'ga', id: X.exhId, tab: S.tab }); main(); setTimeout(() => { const o = $('#orderp'); if (o) o.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); return; }   // 62r판
       if (k === 'go-map' || k === 'go-place'){ S.tab = k === 'go-map' ? 'map' : 'works'; S.sel = null; S.pick = null; S.multi = false; S.plSheet = null; if (DG.route) DG.route({ v: 'ga', id: X.exhId, tab: S.tab }); main(); window.scrollTo(0, 0); return; }
       if (k === 'sched-edit'){ S.schedEd = JSON.parse(JSON.stringify({ days: S.sched.days, place: S.sched.place || S.D.place || '' })); return drawTab(); }
       if (k === 'sed-cancel'){ S.schedEd = null; return drawTab(); }
@@ -1670,6 +1672,8 @@ svg .hold.hang{fill:var(--line);stroke:none}svg .hold.hang.has{fill:var(--hang)}
 .pl-opt.on{opacity:.5;cursor:default}.pl-opt.out{justify-content:center;color:var(--red);font-weight:700;box-shadow:none;background:none}
 .pl-wide{width:100%;margin-top:4px;border-radius:16px}
 .pl-none{text-align:center;padding:28px 18px}
+.pl-no.ic{background:var(--soft,#eef2ef);color:var(--ink)}
+.pl-next{display:flex;align-items:center;gap:12px;margin-top:14px;padding:14px 16px;border-radius:18px;background:color-mix(in srgb,var(--accent) 8%,var(--card));}.pl-next .grow b{display:block;font-size:14px}.pl-next .grow .muted{display:block}
 .pl-more{width:100%;text-align:left;background:none;cursor:pointer;color:var(--ink);font:inherit}
 .pl-drag{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:box-shadow .12s,transform .12s}
 .pl-drag:hover{box-shadow:0 8px 22px var(--shd),0 0 0 1px var(--line)}
