@@ -3289,6 +3289,7 @@ function schedFill(){
 async function schedSave(id){
   const sc = EXA.sd; if (!sc || !id) return;
   const clean = { days: sc.days.filter(x => x.d).map(x => ({ d: x.d, o: x.o, c: x.c })), place: sc.place || '', ev: sc.ev && sc.ev.d ? sc.ev : null };
+  if (!clean.days.length){ try { const cur = await api('exhStepGet', S.pw, id); if (cur && cur.sched && (cur.sched.days || []).length) clean.days = cur.sched.days; } catch(x){} }   // 63f판: 일정을 아직 못 불러온 채 저장해도 전시 날짜가 지워지지 않게
   try { const st = await api('exhStepSet', S.pw, id, { sched: clean }); if (EXA.steps && EXA.steps.id === id) EXA.steps.sched = st && st.sched || clean; else EXA.steps = Object.assign({ id, chat: false, inv: [], c: {} }, st || {}, { id }); EXA.stepsFor = id; }
   catch(e){ if (/알 수 없는 요청/.test(e.message)){ try { const k = 'dg_xs_' + id, o = JSON.parse(localStorage.getItem(k) || '{}'); o.sched = clean; localStorage.setItem(k, JSON.stringify(o)); } catch(x){} if (EXA.steps && EXA.steps.id === id) EXA.steps.sched = clean; } else throw e; }
 }
@@ -4011,7 +4012,7 @@ exA.addEventListener('click', async e => {
   if (a === 'toggle'){ EXA.open[id] = !EXA.open[id]; EXA.armed = null; renderExhAdmin(); return; }
   if (a === 'copy-link'){ const u = SITE + '?v=x&s=' + encodeURIComponent(EXA.id); const m = $('#ex-link-msg'); try { await navigator.clipboard.writeText(u); m.textContent = '출품 신청 링크 복사 완료'; } catch(err){ m.textContent = u; } return; }
   if (a === 'preview'){ openExhibit(EXA.id); return; }
-  if (a === 'edit-ex'){ EXA.editing = !EXA.editing; EXA.poster = undefined; EXA.sd = JSON.parse(JSON.stringify(schedNow() || { days: [], place: '' })); EXA.msg = ''; renderExhAdmin(); if (EXA.editing){ const f = $('#exh-set'); if (f) f.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
+  if (a === 'edit-ex'){ EXA.editing = !EXA.editing; EXA.poster = undefined; EXA.sd = JSON.parse(JSON.stringify(schedNow() || { days: [], place: '' })); EXA.msg = ''; renderExhAdmin(); if (EXA.editing && !schedNow() && EXA.id){ const id = EXA.id; api('exhStepGet', S.pw, id).then(r => { const sc = r && r.sched; if (!sc || !(sc.days || []).length || !EXA.editing || EXA.id !== id) return; schedRead(); const E = EXA.sd; if (E.days.length) return; E.days = sc.days; if (!E.place) E.place = sc.place || ''; if (!E.ev && sc.ev) E.ev = sc.ev; if (EXA.steps && EXA.steps.id === id) EXA.steps.sched = sc; const bx = $('#sc-box'); if (bx) bx.innerHTML = schedBoxHTML(); }).catch(() => {}); }   /* 63f판: 일정 불러오기 전에 열어도 날짜가 채워지게 */ if (EXA.editing){ const f = $('#exh-set'); if (f) f.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
   if (a === 'open-toggle' && EXA.D){ const ex = EXA.D.ex, now = Date.now(), op = exhOpenNow(ex, now);
     const body = { title: ex.title, open: !op, closeAt: !op && ex.closeAt && Number(ex.closeAt) <= now ? '' : (ex.closeAt || ''), note: ex.note || '', poster: ex.poster || '' };
     b.disabled = true; try { const d = await withLoader(api('exhSave', S.pw, EXA.id, body)); EXA.D = d; cacheSet(PWK, 'exhd_' + d.ex.id, d); store(PWK, 'dg_c_exha2', null); EXA.msg = op ? '출품 마감 완료' : '출품 열기 완료'; EXA.msgCls = 'ok'; }
