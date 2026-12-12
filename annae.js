@@ -365,7 +365,7 @@ function schedKo(sc){
   const g = []; sc.days.forEach(x => { const k = kd(x.d), l = g[g.length - 1]; if (l && l.o === x.o && l.c === x.c && k.t - l.b.t === 86400000) l.b = k; else g.push({ a: k, b: k, o: x.o, c: x.c }); });
   return g.map(x => `${x.a.m}월 ${x.a.d}일(${x.a.w})${x.b.t !== x.a.t ? ` – ${x.b.m !== x.a.m ? x.b.m + '월 ' : ''}${x.b.d}일(${x.b.w})` : ''} ${x.o} – ${x.c}`).join('\n');
 }
-const datesPlace = D => { const L = String(D.dates || '').split('\n'), ev = L.filter(l => /^발표회 /.test(l)); return [L.filter(l => !/^발표회 /.test(l)).join('\n'), D.place, ev.join('\n')].filter(Boolean).join('\n'); };
+const datesPlace = D => { const L = String(D.dates || '').split('\n'), ev = L.filter(l => /^발표회 /.test(l)); if (!ev.length && D.inv && D.inv.ev && D.inv.ev.d) ev.push(evKo(D.inv.ev));   /* 63e판: 발표회 줄이 없으면 [전시회 수정]의 발표회로 */ return [L.filter(l => !/^발표회 /.test(l)).join('\n'), D.place, ev.join('\n')].filter(Boolean).join('\n'); };
 function evKo(e){ const t = new Date(e.d + 'T00:00:00'); return `발표회 ${t.getMonth() + 1}월 ${t.getDate()}일(${WDK[t.getDay()]}) ${e.o}${e.c ? ' – ' + e.c : ''}${e.p ? ' · ' + e.p : ''}`; }
 function applySched(){
   const sc = S.sched; if (!sc || !S.D || S.schedFor !== X.exhId) return false;

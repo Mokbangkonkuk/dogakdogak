@@ -41,6 +41,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font
 main{max-width:620px;margin:0 auto;padding:0 20px 40px;position:relative;z-index:1}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pvb{background:var(--wood);color:#fff;text-align:center;font-size:12px;padding:6px 10px;position:relative;z-index:21}
+.pvb .pvt{margin-left:10px;color:#fff;font-weight:800;background:rgba(255,255,255,.2);border-radius:999px;padding:3px 10px;text-decoration:none;display:inline-block}
 .hero{padding:28px 0 8px}
 .hero img.ti{display:block;max-width:100%;height:auto;margin:0 0 8px -6px}
 .hero .k{font-size:13px;color:var(--tag);letter-spacing:.04em;font-weight:500}
@@ -340,7 +341,8 @@ function render(){
   const used = new Set();
   const stops = g.order.map((id, i) => { const it = itemById(D, id); if (!it) return null; const ws = (it.ws || []).map(x => wmap[x]).filter(Boolean); ws.forEach(w => used.add(w.id)); return { id, n: i + 1, it, ws }; }).filter(Boolean);
   const others = (d.works || []).filter(w => !used.has(w.id));
-  const dl = (g.dates || '').trim().split('\n'), evl = dl.filter(l => /^발표회 /.test(l)).map(l => l.replace(/^발표회 /, ''));   // 62g판: 발표회 줄은 따로
+  const dl = (g.dates || '').trim().split('\n'), evl = dl.filter(l => /^발표회 /.test(l)).map(l => l.replace(/^발표회 /, ''));
+  if (!evl.length && g.ev && g.ev.d){ const t0 = new Date(g.ev.d + 'T00:00:00'); evl.push(`${t0.getMonth() + 1}월 ${t0.getDate()}일(${'일월화수목금토'[t0.getDay()]}) ${g.ev.o || ''}${g.ev.c ? ' – ' + g.ev.c : ''}${g.ev.p ? ' · ' + g.ev.p : ''}`); }   // 63e판: 발표회 줄이 없어도 발표회 정보로   // 62g판: 발표회 줄은 따로
   const dates = dl.filter(l => !/^발표회 /.test(l)).join('\n').trim(), place = (g.place || '').trim(), notes = (g.notes || '').split('\n').map(s => s.trim()).filter(Boolean);
   // 49판: [관람객 화면]에 체크한 글만 와요 (축사 · 임원진 · 찾아오시는 길은 리플렛과 초대장에). 예전 '전시 소개글'도 읽어요
   const secs = (Array.isArray(g.sections) ? g.sections : (g.intro ? [{ t: '전시 소개', b: g.intro, at: 'pre' }] : [])).filter(x => x.tour !== false && (x.b || '').trim());
@@ -357,6 +359,10 @@ function render(){
   const PO = presNow(g.ev) ? presOrder(d.works, locOf) : null, ev = g.ev || {};
   const presHTML = PO && PO.L.length ? `<section class="s pres" id="pres"><div class="presh"><span>지금은 발표회 시간${ev.o ? ` · ${esc(ev.o)}${ev.c ? ' – ' + esc(ev.c) : ''}` : ''}</span><b>작품 발표 순서</b><span>${PO.L.length}점${PO.cut > 0 ? ` · ${PO.cut}번째 뒤 쉬는 시간` : ''}</span></div>
     <ol class="plist">${PO.L.map((x, k) => (k === PO.cut ? '<li class="prest"><i></i>쉬는 시간<i></i></li>' : '') + `<li><span class="pn">${k + 1}</span><span class="pw"><b>${esc(x.w.t || '')}</b><em>${x.g ? '단체작품' : x.who.map(p => esc(p.n + (p.g ? ` (${p.g}기)` : ''))).join(' · ')}</em></span>${x.loc ? `<button class="ploc" data-loc="${esc(locId[x.w.id])}">위치 ${x.loc}</button>` : ''}</li>`).join('')}</ol></section>` : '';
+  const MAPS = hasMap ? `<section class="s" id="map"><h2>전시장 지도</h2><div class="mapbox${BIG ? ' big' : ''}" id="mapbox"></div>
+    <div class="maptools"><span>${stops.length ? '숫자 순서대로 둘러보면 좋아요 · 숫자를 누르면 작품 설명' : ''}</span><button id="bigb">${BIG ? '작게 보기' : '크게 보기'}</button></div>
+    ${notes.length ? `<div class="notes"><b>관람 안내</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}</section>`
+    : notes.length ? `<div class="notes"><b>관람 안내</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : '';   // 63e판: 발표회 시간엔 지도를 맨 아래로
   const total = (d.works || []).length, label = (g.label || '').trim() || '목공 동아리 목방 전시회';
   $('#app').innerHTML = `
   <div class="hero">
@@ -368,14 +374,12 @@ function render(){
     <div class="intro">${club.b.trim().split(/\n\s*\n/).map(p => `<p>${esc(p.trim())}</p>`).join('')}</div></details>` : ''}
   ${presHTML}
   ${pre.map((x, i) => secHTML(x, i, i ? '' : 'intro')).join('')}
-  ${hasMap ? `<section class="s" id="map"><h2>전시장 지도</h2><div class="mapbox${BIG ? ' big' : ''}" id="mapbox"></div>
-    <div class="maptools"><span>${stops.length ? '숫자 순서대로 둘러보면 좋아요 · 숫자를 누르면 작품 설명' : ''}</span><button id="bigb">${BIG ? '작게 보기' : '크게 보기'}</button></div>
-    ${notes.length ? `<div class="notes"><b>관람 안내</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}</section>`
-    : notes.length ? `<div class="notes"><b>관람 안내</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+  ${PO ? '' : MAPS}
   <section class="s" id="works"><h2>작품 <small>${total}점</small></h2>
     ${total > 4 ? `<div class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="작품 제목이나 만든 사람 이름으로 찾기" value="${esc(Q)}" autocomplete="off"></div>` : ''}
     <div id="list"></div></section>
   ${post.map((x, i) => secHTML(x, i, !pre.length && !i ? 'more' : '')).join('')}
+  ${PO ? MAPS : ''}
 `;
   drawList(stops, others); drawMap();
   loadImgs();
@@ -413,7 +417,8 @@ function fail(msg){ $('#app').innerHTML = `<div class="empty"><h1>열지 못했�
 async function start(){
   if (PV){
     const p = lsGet('dg_ga_pv');
-    $('#pvb').innerHTML = '<div class="pvb">미리보기 · 아직 저장하지 않은 내용일 수 있어요</div>';
+    const pres = /[?&]pres=1/.test(location.search), u = new URL(location.href); if (pres) u.searchParams.delete('pres'); else u.searchParams.set('pres', '1');   // 63d판: 미리보기에서 발표회 화면 보기
+    $('#pvb').innerHTML = `<div class="pvb">미리보기 · 아직 저장하지 않은 내용일 수 있어요<a class="pvt" href="${esc(u.pathname + u.search)}">${pres ? '평소 화면으로' : '발표회 때 화면 보기'}</a></div>`;
     if (p && p.data && (!SID || p.s === SID)){ DATA = p.data; return render(); }
     return fail('미리보기 내용을 찾지 못했어요. 도각도각에서 [미리보기]를 다시 눌러 주세요.');
   }
