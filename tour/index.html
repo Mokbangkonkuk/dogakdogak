@@ -197,9 +197,9 @@ function mapSVG(D, o){
     let fs = Math.max(BR * 0.45, Math.min(BR * 0.9, it.h * 0.34, it.w / Math.max(2, lab.length * 1.1))); const big = it.h >= BR * 1.8 && it.w >= BR * 2, is = Math.min(BR * 1.1, it.h * 0.3, it.w * 0.4); 
     if (big) fs = Math.min(fs, it.h * 0.24);
     const tx = cx(it), ty = big ? cy(it) + is * 0.5 + fs * 0.55 : cy(it) + fs * 0.36;
-    s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.28}" class="cust${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}"${RT(it)}/>`
+    s += `<g${RT(it)}>` + `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.28}" class="cust${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}"/>`
       + (big ? `<g transform="translate(${tx - is / 2} ${cy(it) - is * 0.75}) scale(${is / 22})" class="cic">${CIC[ic]}</g>` : '')
-      + `<text x="${tx}" y="${ty}" text-anchor="middle" class="cl" font-size="${fs}">${esc(lab)}</text>`; });
+      + `<text x="${tx}" y="${ty}" text-anchor="middle" class="cl" font-size="${fs}">${esc(lab)}</text></g>`; });   // 62p판: 비스듬히면 이름 · 아이콘도 같이 돌아가요
   ['door', 'exit'].forEach(k => layer(k).forEach(it => {
     const lab = it.lab || K[k].name, vert = it.h > it.w, fs = BR * 0.85;
     const tx = vert ? (it.x + it.w / 2 > W / 2 ? it.x - fs * 0.5 : it.x + it.w + fs * 0.5) : cx(it), ty = vert ? cy(it) + fs * 0.35 : (it.y + it.h / 2 > H / 2 ? it.y - fs * 0.45 : it.y + it.h + fs * 1.05);
