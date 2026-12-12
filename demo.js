@@ -477,8 +477,14 @@ function makeCore(store, env) {
     exhAdminAdd(pw, exhId, items) { auth(pw); const keep = window.exhOpenNow; window.exhOpenNow = () => true;
       try { this.exhSubmitAll(exhId, items); } finally { window.exhOpenNow = keep; } return exhDetail_(exhFind_(exhId).id); },
     /* 50판: 임원진이 기획서 고치기 (마감 뒤에도). 서버(Annae.gs)와 같아요: 부원 수정과 똑같이 저장하고 마감 검사만 건너뛰어요 */
-    exhAdminEdit(pw, exhId, sn, name, items, dels) { auth(pw); const keep = window.exhOpenNow; window.exhOpenNow = () => true;
-      try { this.exhUpdateAll(exhId, sn, name, items, dels || []); } finally { window.exhOpenNow = keep; } return exhDetail_(exhFind_(exhId).id); },
+    exhAdminEdit(pw, exhId, sn, name, items, dels, newSn) { auth(pw); const keep = window.exhOpenNow; window.exhOpenNow = () => true;
+      try { this.exhUpdateAll(exhId, sn, name, items, dels || []); } finally { window.exhOpenNow = keep; }
+      newSn = String(newSn || '').replace(/\D/g, ''); sn = String(sn || '').replace(/\D/g, '');   // 62v판: 학번 바꾸기 (동문 ↔ 학번)
+      if (newSn && newSn !== sn){ if (newSn.length !== 9 && !window.exhIsAlum(newSn)) fail('학번은 9자리 숫자로 적어 주세요. (예: 202312345)');
+        const id = exhFind_(exhId).id, L = store.list('exh').filter(r => r.exh === id);
+        if (L.some(r => r.sn === newSn)) fail('이 학번으로 낸 다른 기획서가 있어요. 학번을 확인해 주세요.');
+        L.forEach(r => { let ch = false; if (r.sn === sn){ r.sn = newSn; ch = true; } (r.co || []).forEach(p => { if (p.sn === sn){ p.sn = newSn; ch = true; } }); if (ch) store.update('exh', r); }); }
+      return exhDetail_(exhFind_(exhId).id); },
     exhDelete: (pw, exhId, id) => { auth(pw); exhFind_(exhId); store.remove('exh', String(id)); return exhDetail_(exhId); },
     exhDrop: (pw, id) => { auth(pw); exhFind_(id); EXL = EXL.filter(x => x.id !== id); return exhAdmin_(); },
     exhPoster: id => { id = String(id || ''); if (!id || !EXL.some(e => e.poster === id)) fail('포스터를 찾을 수 없어요.'); return env.readPhoto(id); },
