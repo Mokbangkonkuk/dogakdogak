@@ -214,7 +214,7 @@ function mapSVG(D, o){
     if (!n && o.editor) s += `<text x="${cx(it)}" y="${cy(it) + BR * 0.3}" text-anchor="middle" class="empty" font-size="${BR * 0.8}">+</text>`;
   });
   // 동선: 입구 → 1번 → 2번 … → 출구
-  if (M.route !== false && order.length){
+  if (o.route && order.length){   // 63판: 동선 선은 안 그려요 — 번호(관람 순서)만
     const inRoom = it => cx(it) >= 0 && cy(it) >= 0 && cx(it) <= M.W && cy(it) <= M.H, door = layer('door').filter(inRoom)[0] || layer('door')[0], exit = layer('exit').filter(inRoom)[0] || layer('exit')[0];
     const pts = [];
     if (door) pts.push({ x: cx(door), y: cy(door), r: 0 });
@@ -230,7 +230,7 @@ function mapSVG(D, o){
     }
     s += `<path d="${path}" class="route" stroke-width="${BR * 0.16}" stroke-dasharray="${BR * 0.5} ${BR * 0.35}" fill="none"/>${arrows}`;
   }
-  order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = cu ? BR * (o.bs || 1) * 0.85 : R(it), cp = cu ? rotPt(it, it.x + it.w - r * 0.35, it.y + r * 0.35) : null, cx = t => cu ? cp.x : t.x + t.w / 2, cy = t => cu ? cp.y : t.y + t.h / 2;
+  order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = BR * (o.bs || 1) * 0.85,   /* 63판: 번호는 모두 같은 작은 크기 */ cp = cu ? rotPt(it, it.x + it.w - r * 0.35, it.y + r * 0.35) : null, cx = t => cu ? cp.x : t.x + t.w / 2, cy = t => cu ? cp.y : t.y + t.h / 2;
     s += `<g class="badge${o.focus === id ? ' focus' : ''}" data-stop="${id}"><circle cx="${cx(it)}" cy="${cy(it)}" r="${r}"/><text x="${cx(it)}" y="${cy(it) + r * 0.36}" text-anchor="middle" font-size="${r * (i >= 9 ? 0.9 : 1.05)}">${i + 1}</text></g>`; });
   if (o.pick) [...o.pick].forEach((id, i) => { const it = itemById(D, id); if (!it) return; s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${R(it) * 1.35}" class="picked"/>`; });
   // 고른 것 테두리 + 누를 곳
@@ -342,7 +342,7 @@ function render(){
     <div class="intro">${club.b.trim().split(/\n\s*\n/).map(p => `<p>${esc(p.trim())}</p>`).join('')}</div></details>` : ''}
   ${pre.map((x, i) => secHTML(x, i, i ? '' : 'intro')).join('')}
   ${hasMap ? `<section class="s" id="map"><h2>전시장 지도</h2><div class="mapbox${BIG ? ' big' : ''}" id="mapbox"></div>
-    <div class="maptools"><span>${stops.length ? '숫자 순서대로 둘러보세요. 숫자를 누르면 작품 설명으로 가요.' : ''}</span><button id="bigb">${BIG ? '작게 보기' : '크게 보기'}</button></div>
+    <div class="maptools"><span>${stops.length ? '숫자 순서대로 둘러보면 좋아요 · 숫자를 누르면 작품 설명' : ''}</span><button id="bigb">${BIG ? '작게 보기' : '크게 보기'}</button></div>
     ${notes.length ? `<div class="notes"><b>관람 안내</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}</section>`
     : notes.length ? `<div class="notes"><b>관람 안내</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
   <section class="s" id="works"><h2>작품 <small>${total}점</small></h2>

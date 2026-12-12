@@ -268,7 +268,7 @@ function mapSVG(D, o){
     if (!n && o.editor) s += `<text x="${cx(it)}" y="${cy(it) + BR * 0.3}" text-anchor="middle" class="empty" font-size="${BR * 0.8}">+</text>`;
   });
   // 동선: 입구 → 1번 → 2번 … → 출구
-  if (M.route !== false && order.length && !o.noRoute){
+  if (o.route && order.length){   // 63판: 동선 선은 안 그려요 — 번호(관람 순서)만
     // 62z판: 입구 → 작품 → 출구 · 방 안에 있는 입구 · 출구를 먼저 써요
     const inRoom = it => cx(it) >= 0 && cy(it) >= 0 && cx(it) <= M.W && cy(it) <= M.H, door = layer('door').filter(inRoom)[0] || layer('door')[0], exit = layer('exit').filter(inRoom)[0] || layer('exit')[0];
     const pts = [];
@@ -285,7 +285,7 @@ function mapSVG(D, o){
     }
     s += `<path d="${path}" class="route" stroke-width="${BR * 0.16}" stroke-dasharray="${BR * 0.5} ${BR * 0.35}" fill="none"/>${arrows}`;
   }
-  if (!o.noRoute) order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = cu ? BR * (o.bs || 1) * 0.85 : R(it), cp = cu ? rotPt(it, it.x + it.w - r * 0.35, it.y + r * 0.35) : null, cx = t => cu ? cp.x : t.x + t.w / 2, cy = t => cu ? cp.y : t.y + t.h / 2;
+  if (!o.noRoute) order.forEach((id, i) => { const it = itemById(D, id); if (!it) return; const cu = it.k === 'custom', r = BR * (o.bs || 1) * 0.85,   /* 63판: 번호는 모두 같은 작은 크기 */ cp = cu ? rotPt(it, it.x + it.w - r * 0.35, it.y + r * 0.35) : null, cx = t => cu ? cp.x : t.x + t.w / 2, cy = t => cu ? cp.y : t.y + t.h / 2;
     s += `<g class="badge${o.focus === id ? ' focus' : ''}" data-stop="${id}"><circle cx="${cx(it)}" cy="${cy(it)}" r="${r}"/><text x="${cx(it)}" y="${cy(it) + r * 0.36}" text-anchor="middle" font-size="${r * (i >= 9 ? 0.9 : 1.05)}">${i + 1}</text></g>`; });
   if (o.pick) [...o.pick].forEach((id, i) => { const it = itemById(D, id); if (!it) return; s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${R(it) * 1.35}" class="picked"/>`; });
   // 고른 것 테두리 + 누를 곳
@@ -593,7 +593,7 @@ function tabMap(){
       <div class="row dt-room"><label class="f" style="margin:0">방 크기</label>
         <input class="inp n" type="number" inputmode="decimal" step="0.5" min="2" max="100" data-room="W" value="${M.W / 100}" aria-label="가로 m"><span class="muted small">m ×</span>
         <input class="inp n" type="number" inputmode="decimal" step="0.5" min="2" max="100" data-room="H" value="${M.H / 100}" aria-label="세로 m"><span class="muted small">m</span><span class="sp"></span>
-        <label class="ck sm"><input type="checkbox" data-a="route" ${M.route !== false ? 'checked' : ''}> 동선 화살표</label></div>
+</div>
       <div class="mapwrap"><div class="zoom"><button data-z="-1" aria-label="작게">−</button><button data-z="0">맞추기</button><button data-z="1" aria-label="크게">+</button><button data-a="undo" aria-label="되돌리기">↶</button></div>
         <div class="mapbox" id="mapbox"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
         <div class="placebar" id="placebar" hidden></div><div class="mapguide" id="mapguide" hidden></div><div class="seltb" id="seltb" hidden></div></div>
@@ -1150,7 +1150,7 @@ h2{font-family:"Nanum Myeongjo",serif;font-weight:800;color:var(--head);font-siz
 .tx+.tx{margin-top:1.6em}
 .b{white-space:pre-line;line-height:1.95;font-size:1em}
 .sg{margin-top:1.2em;font-weight:700;color:var(--head)}
-.mapb{border:.3mm solid #cfd3cc;border-radius:2mm;padding:1.5mm;background:#fff}
+.mapb{border:.3mm solid #cfd3cc;border-radius:2mm;padding:1.5mm;background:#fff}.mapcap{margin:1.2mm 0 0;font-size:7.5pt;color:#6b706a}
 .mapb svg{display:block;width:100%;height:auto}
 svg .floor{fill:#fff;stroke:#2a2f2b}svg .cust{fill:#f1f3f1;stroke:none}svg .cl{fill:#2a2f2b;font-family:sans-serif;font-weight:700}svg .zone{fill:#eef0ec;stroke:#a9aea7}svg .zl{fill:#6a706a;font-family:sans-serif;font-weight:600}
 svg .wall{fill:#2a2f2b}svg .door{fill:var(--deco)}svg .door.exit{fill:#9aa29e}svg .dl{fill:#2a2f2b;font-weight:700;font-family:sans-serif}svg .tx{fill:#6a706a;font-family:sans-serif}
@@ -1195,7 +1195,7 @@ td.who{width:22mm}td.mt{width:23mm;color:#3e443f}
 <div class="page">
   <div class="pn fit p1"><div class="pres">${secBlock(A) || `<div class="empty">[소개] 탭의 회장 축사가<br>여기에 들어가요</div>`}</div><div class="alumslot"></div></div>
   <div class="pn fit">
-    ${map ? `<h2>전시장 지도</h2><div class="mapb"><svg xmlns="http://www.w3.org/2000/svg" viewBox="${map.vb}">${map.body}</svg></div>` : '<h2>찾아오시는 길</h2>'}
+    ${map ? `<h2>전시장 지도</h2><div class="mapb"><svg xmlns="http://www.w3.org/2000/svg" viewBox="${map.vb}">${map.body}</svg></div>${D.order.length ? '<p class="mapcap">숫자 순서대로 둘러보면 좋아요</p>' : ''}` : '<h2>찾아오시는 길</h2>'}
     ${D.place ? `<div class="where"><i></i><span>${esc(D.place)}</span></div>` : ''}${D.way ? `<div class="way">${esc(D.way)}</div>` : ''}
     ${staff ? `<div class="hr"></div><h2>임원진 소개</h2>${staff}` : ''}
     ${qr ? `<div class="qr"><img src="${qr}" alt=""><div>휴대폰 카메라로 찍으면<br>작품 설명과 관람 순서를 볼 수 있어요</div></div>` : ''}
