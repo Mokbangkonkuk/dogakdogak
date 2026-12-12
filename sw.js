@@ -4,7 +4,7 @@
    - 학습회 데이터(앱스 스크립트 서버)는 절대 저장하지 않아요.
    - 49판: 관람 안내 페이지(tour/)는 앱 화면으로 저장하지 않고 따로 저장해요.
    - 60판: 리뉴얼 화면으로 바뀌어서 저장본 이름을 새로 바꿨어요. */
-const VERSION = 'dogak-v41';
+const VERSION = 'dogak-v42';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo.png', 'favicon.png'];
 
 self.addEventListener('install', e => {

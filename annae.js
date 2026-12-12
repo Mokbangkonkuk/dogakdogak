@@ -475,15 +475,20 @@ function coverHTML(){
 }
 function loadCoverImg(){ $$('img[data-ph]:not([src])').forEach(im => photo(im.dataset.ph).then(src => { if (src) im.src = src; else im.remove(); })); }
 /* 50판: 작품이 많아 리플렛 작품 표가 두 칸으로 늘어나면 회장 · 동문 축사가 바깥쪽 첫 칸에 함께 들어가요 */
-const SP_MAX = 500;
+const SP_MAX = 500, SP_ONE = 600, SP_MANY = 25;
 const spLen = x => (x && x.b ? x.b.replace(/\s+/g, '').length : 0);
+/* 63c판: 작품 수에 따라 글자 수 한도 — 25점 이하면 각자 한 칸(600자), 넘으면 두 글이 한 칸을 나눠 써요(합쳐 500자 · 각 250자) */
+const spMany = () => (S.works || []).length > SP_MANY;
+const spLim = () => spMany() ? SP_MAX / 2 : SP_ONE;
+const spCount = x => { const n = spLen(x), m = spLim(); return `<span class="${n > m ? 'warn' : ''}">${n} / ${m}자</span>`; };
 function spHint(){
-  const L = ['pres', 'alum'].map(id => spLen(S.D.sections.find(x => x.id === id))), n = L[0] + L[1];
-  return `작품이 많아 리플렛 작품 표가 두 칸으로 늘어나면 <b>회장 축사와 동문 축사가 한 칸에 함께</b> 들어가요. 그때는 <b>둘 합쳐 ${SP_MAX}자 안쪽</b>이면 글씨가 작아지지 않고 잘 들어가요. <span class="${n > SP_MAX ? 'warn' : ''}">지금 둘 합쳐 ${n}자${n > SP_MAX ? ` · ${n - SP_MAX}자 줄이면 좋아요` : ''}</span> (띄어쓰기 · 줄 바꿈은 빼고 세요)`;
+  const L = ['pres', 'alum'].map(id => spLen(S.D.sections.find(x => x.id === id))), n = L[0] + L[1], W = (S.works || []).length;
+  if (!spMany()) return `작품 ${W}점 · 회장 축사 · 동문 축사는 리플렛에서 <b>각자 한 칸</b>이에요. <b>각 ${SP_ONE}자 안쪽</b>이면 글씨가 작아지지 않아요. ${L.some(v => v > SP_ONE) ? '<span class="warn">넘친 글은 줄여 주세요</span> · ' : ''}(띄어쓰기 · 줄 바꿈은 빼고 세요)`;
+  return `작품 ${W}점 · 작품 표가 두 칸이라 <b>회장 축사와 동문 축사가 한 칸에 함께</b> 들어가요. <b>둘 합쳐 ${SP_MAX}자 (각 ${SP_MAX / 2}자) 안쪽</b>이면 글씨가 작아지지 않아요. <span class="${n > SP_MAX ? 'warn' : ''}">지금 둘 합쳐 ${n}자${n > SP_MAX ? ` · ${n - SP_MAX}자 줄이면 좋아요` : ''}</span> (띄어쓰기 · 줄 바꿈은 빼고 세요)`;
 }
 function tabIntro(){
   const D = S.D, pres = D.sections.find(x => x.id === 'pres'), alum = D.sections.find(x => x.id === 'alum');
-  const sec = (x, hint) => `<div class="card stack" data-sid="${x.id}"><div class="row"><h2 style="margin:0">${esc(x.t)}</h2><span class="chip">${hint}</span><span class="sp"></span><span class="muted small" data-spn="${x.id}">${spLen(x)}자</span></div>
+  const sec = (x, hint) => `<div class="card stack" data-sid="${x.id}"><div class="row"><h2 style="margin:0">${esc(x.t)}</h2><span class="chip">${hint}</span><span class="sp"></span><span class="muted small" data-spn="${x.id}">${x.id === 'pres' || x.id === 'alum' ? spCount(x) : spLen(x) + '자'}</span></div>
       <textarea class="inp" data-fix="b" maxlength="3000" rows="${Math.min(14, Math.max(5, (x.b.match(/\n/g) || []).length + 2))}" placeholder="본문 (줄 바꿈이 리플렛에 그대로 들어가요)">${esc(x.b)}</textarea>
       <input class="inp" data-fix="s" value="${esc(x.s)}" maxlength="80" placeholder="끝에 붙일 이름 (선택) 예: 2026 2학기 목방 회장 39기 ○○○"></div>`;
   $('#tab').innerHTML = `
@@ -1441,8 +1446,14 @@ function wire(){
   root.addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.f){ S.D[t.dataset.f] = t.value; markDirty(); if (['label', 'sub', 'dates', 'place'].includes(t.dataset.f) && $('#cov')){ $('#cov').innerHTML = coverHTML(); loadCoverImg(); } return; }
-    if (t.dataset.fix){ const x = S.D.sections.find(y => y.id === t.closest('[data-sid]').dataset.sid); if (!x) return; x[t.dataset.fix] = t.value; markDirty();
-      const c = $(`[data-spn="${x.id}"]`); if (c) c.textContent = spLen(x) + '자'; const h = $('#sphint'); if (h) h.innerHTML = spHint(); return; }
+    if (t.dataset.fix){ const x = S.D.sections.find(y => y.id === t.closest('[data-sid]').dataset.sid); if (!x) return;
+      if (t.dataset.fix === 'b' && (x.id === 'pres' || x.id === 'alum')){   // 63c판: 한도를 넘으면 더 못 써요 (지우기는 돼요)
+        const lim = spLim(), now = spLen({ b: t.value }), was = spLen(x);
+        if (now > lim && now > was){ let v = t.value;
+          if (was >= lim) v = x.b; else { let k = 0, i = 0; for (; i < v.length; i++){ if (!/\s/.test(v[i])) k++; if (k > lim) break; } v = v.slice(0, i); }
+          const pos = Math.min(t.selectionStart, v.length); t.value = v; try { t.setSelectionRange(pos, pos); } catch(_){} toast(`${x.t}는 ${lim}자까지예요`); } }
+      x[t.dataset.fix] = t.value; markDirty();
+      const c = $(`[data-spn="${x.id}"]`); if (c) c.innerHTML = x.id === 'pres' || x.id === 'alum' ? spCount(x) : spLen(x) + '자'; const h = $('#sphint'); if (h) h.innerHTML = spHint(); return; }
     if (t.dataset.sv !== undefined){ S.staff[+t.dataset.sv].v = t.value; S.D.staff = staffText(S.staff); markDirty(); return; }
     if (t.dataset.sr !== undefined){ S.staff[+t.dataset.sr].r = t.value.replace(/[:：]/g, '').slice(0, 12); S.D.staff = staffText(S.staff); markDirty(); return; }
     if (t.dataset.inv){ S.D.inv[t.dataset.inv] = t.value; markDirty(); return; }
@@ -1738,7 +1749,7 @@ svg .hold.drop{stroke:var(--plhi)!important;stroke-width:8!important;fill:color-
 .covk{font-size:12px;color:var(--muted)}.covt{font-family:"Gowun Batang",serif;font-size:34px;font-weight:700;line-height:1.1;margin-top:10px}.covs{margin-top:6px;color:var(--muted);font-size:13px}
 .covti{display:block;width:88%;margin:12px auto 0}.covd{white-space:pre-line;margin-top:14px;font-size:12.5px;line-height:1.6}
 .sgrp{margin-top:10px}.sgrp:first-child{margin-top:2px}.sgh{font-weight:700;font-size:14px;margin:0 0 2px;padding-top:8px;border-top:1px dashed var(--line)}.sgrp:first-child .sgh{border-top:0;padding-top:0}.sadd{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.sphint{margin:-4px 2px 4px;line-height:1.6}.sphint .warn{color:#b5553a;font-weight:600}
+.sphint{margin:-4px 2px 4px;line-height:1.6}.sphint .warn,[data-spn] .warn{color:#b5553a;font-weight:700}
 .grpck{display:inline-flex;gap:6px;align-items:center;margin-top:6px;font-size:13.5px;cursor:pointer}.grpck input{margin:0}
 .srow{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:6px}.srow .sr0{margin:0}.srow .sr0 .inp{min-height:38px;font-size:13px;padding:6px 8px}
 .prevrow{align-items:center}

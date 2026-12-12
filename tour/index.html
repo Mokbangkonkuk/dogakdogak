@@ -107,10 +107,10 @@ svg .hold.focus{stroke:var(--wood);stroke-width:8}
 .find input{width:100%;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px 14px 10px 38px;min-height:44px}
 .find input:focus{outline:none;border-color:var(--ink)}
 .find svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:2}
-.stop{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 14px;padding:22px 0;border-top:1px solid var(--line);scroll-margin-top:64px}
+.stop{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 12px;padding:22px 0;border-top:1px solid var(--line);scroll-margin-top:64px}
 .stop:first-of-type{border-top:none}
-.stop .n{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;position:sticky;top:64px}
-.stop.other .n{background:var(--soft);color:var(--muted);font-size:13px}
+.stop .n{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;position:sticky;top:68px}   /* 63c판: 작게 */
+.stop.other .n{background:var(--soft);color:var(--muted);font-size:10.5px;width:30px;height:30px}
 .stop .pl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px;min-height:44px;flex-wrap:wrap}
 .stop .pl button{font:inherit;font-size:12px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:2px 10px;cursor:pointer}
 .stop.flash{animation:fl 1.6s ease-out}
@@ -392,7 +392,7 @@ function drawList(stops, others){
 }
 function drawMap(){
   const box = $('#mapbox'); if (!box) return;
-  const g = DATA.guide, r = mapSVG({ map: g.map, order: g.order }, { focus: FOCUS, bs: 1.4 });
+  const g = DATA.guide, r = mapSVG({ map: g.map, order: g.order }, { focus: FOCUS, bs: 0.9 })   // 63c판: 번호 동그라미 작게;
   box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r.vb}" role="img" aria-label="전시장 지도">${r.body}</svg>`;
 }
 
