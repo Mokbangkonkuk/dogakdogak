@@ -291,7 +291,7 @@ function mapSVG(D, o){
   if (o.sel){ const it = itemById(D, o.sel); if (it){ const g = BR * 0.25; s += `<rect x="${it.x - g}" y="${it.y - g}" width="${it.w + g * 2}" height="${it.h + g * 2}" class="selbox" stroke-width="${sw * 1.6}" stroke-dasharray="${sw * 3} ${sw * 2}"${RT(it)}/>`; } }
   if (o.editor || o.hits){
     const mh = o.minHit || 0;
-    items.filter(it => o.editor || HOLDS(it.k)).slice().sort((a, b) => (b.w * b.h) - (a.w * a.h)).forEach(it => {
+    items.filter(it => o.pick ? HOLDS(it.k) && (it.ws || []).length : (o.editor || HOLDS(it.k))).slice().sort((a, b) => (b.w * b.h) - (a.w * a.h)).forEach(it => {   // 62x판: 순서 고를 땐 작품 있는 자리만 눌려요 (벽 걸이 위 입간판 · 천에 안 막히게)
       const gx = Math.max(0, (mh - it.w) / 2), gy = Math.max(0, (mh - it.h) / 2);
       s += `<rect class="hit${o.sel === it.id ? ' sel' : ''}" data-id="${it.id}" x="${it.x - gx}" y="${it.y - gy}" width="${it.w + gx * 2}" height="${it.h + gy * 2}"${RT(it)}/>`;
     });
