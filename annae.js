@@ -187,7 +187,7 @@ function fromServer(g, title){
   return d;
 }
 /* 관람객 화면 · 리플렛에 보낼 것만 */
-const pubGuide = D => ({ label: D.label, sub: D.sub, dates: D.dates, place: D.place, sections: D.sections.filter(x => x.tour !== false).map(x => ({ t: x.t, b: x.b, s: x.s, at: x.at })), notes: D.notes, map: D.map, order: D.order, grp: D.grp || [] });
+const pubGuide = D => ({ label: D.label, sub: D.sub, dates: D.dates, place: D.place, sections: D.sections.filter(x => x.tour !== false).map(x => ({ t: x.t, b: x.b, s: x.s, at: x.at })), notes: D.notes, map: D.map, order: D.order, grp: D.grp || [], ev: (D.inv && D.inv.ev) || null });
 /* 초대장에 보낼 것 (Annae.gs의 gaInvite와 같은 모양) */
 const invData = D => ({ ex: { id: X.exhId, title: X.ex.title }, ready: true, theme: S.theme || { mode: 'default' },
   inv: { hello: D.inv.hello, text: D.inv.text, end: D.inv.end, days: D.inv.days.filter(x => /^\d{4}-\d\d-\d\d$/.test(x.d)).sort((a, b) => a.d < b.d ? -1 : 1), ev: D.inv.ev && /^\d{4}-\d\d-\d\d$/.test(D.inv.ev.d) ? D.inv.ev : null },
@@ -1113,12 +1113,17 @@ function splitSecs(secs){
   }
   return best.parts;
 }
-/* 50판: 리플렛 작품 표는 기수 순(낮은 기수부터), 단체작품은 맨 끝. 번호 칸은 그 작품이 놓인 전시대 번호 */
-function leafletRows(D){
-  const standNo = {}; D.order.forEach((id, i) => { const it = itemById(D, id); (it && it.ws || []).forEach(w => { if (!standNo[w]) standNo[w] = String(i + 1); }); });
-  const grp = new Set(D.grp || []), gen = w => { const g = Number(((w.who || [])[0] || {}).g); return g > 0 ? g : 999; };
-  return S.works.map((w, i) => ({ w, i, g: grp.has(w.id) })).sort((x, y) => (x.g - y.g) || (gen(x.w) - gen(y.w)) || (x.i - y.i))
-    .map(x => ({ n: standNo[x.w.id] || '–', ws: [x.w] }));
+/* 63b판: 작품 발표 순서 — 기수 낮은 순 → 같은 기수는 이름 가나다 → 단체작품은 맨 뒤.
+   공동작품은 가장 낮은 기수 사람 자리 · 같은 사람 작품은 붙어서 · 25점 이상이면 앞 5 : 뒤 4 사이에 쉬는 시간 */
+function presOrder(D){
+  const loc = {}; D.order.forEach((id, i) => { const it = itemById(D, id); (it && it.ws || []).forEach(w => { if (!loc[w]) loc[w] = String(i + 1); }); });
+  const grp = new Set(D.grp || []), gn = p => { const g = Number(p && p.g); return g > 0 ? g : 999; };
+  const L = S.works.map((w, i) => { const who = (w.who || []).map((p, k) => ({ p, k })).sort((a, b) => gn(a.p) - gn(b.p) || a.k - b.k).map(x => x.p), lead = who[0] || {};
+    return { w, i, g: grp.has(w.id), who, lg: gn(lead), ln: String(lead.n || ''), loc: loc[w.id] || '–' }; });
+  L.sort((x, y) => (x.g - y.g) || (x.lg - y.lg) || x.ln.localeCompare(y.ln, 'ko') || (x.i - y.i));
+  let cut = -1;
+  if (L.length >= 25){ cut = Math.round(L.length * 5 / 9); while (cut > 0 && cut < L.length && !L[cut].g && !L[cut - 1].g && L[cut].ln === L[cut - 1].ln && L[cut].lg === L[cut - 1].lg) cut--; }
+  return { L, cut };
 }
 async function leafletHTML(){
   const D = normalize(clone(S.D), S.works), t = S.theme && S.theme.mode === 'poster' ? Object.assign({ titleW: 72 }, S.theme) : null;
@@ -1133,7 +1138,9 @@ async function leafletHTML(){
   let prevR = null;
   const staff = (D.staff || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^([^:：]{1,12})\s*[:：]\s*(.*)$/); const r = m ? m[1].trim() : '', v = m ? m[2] : l, same = r && r === prevR; prevR = r; return `<div class="st${same ? ' same' : ''}"><span class="r">${esc(r)}</span><span>${esc(v)}</span></div>`; }).join('');
   const map = D.map.items.length ? mapSVG(D, { bs: 1.25, guest: true }) : null;
-  const rows = leafletRows(D).map(g => g.ws.map((w, k) => `<tr>${k ? '' : `<td class="no" rowspan="${g.ws.length}">${esc(g.n)}</td>`}<td class="who">${D.grp.includes(w.id) ? '단체작품' : (w.who || []).map(p => esc((p.g ? p.g + '기 ' : '') + p.n)).join('<br>')}</td><td class="wt">${esc(w.t || '')}</td><td class="mt">${esc([...new Set((D.grp.includes(w.id) ? (w.objs || []).slice(0, 1) : (w.objs || [])).flatMap(o => String(o.m || '').split(/[,、·]/)).map(x => x.trim()).filter(Boolean))].join(', '))}</td></tr>`).join('')).join('');
+  const PO = presOrder(D), matOf = x => [...new Set((x.g ? (x.w.objs || []).slice(0, 1) : (x.w.objs || [])).flatMap(o => String(o.m || '').split(/[,、·]/)).map(v => v.trim()).filter(Boolean))].join(', ');
+  const rows = PO.L.map((x, k) => (k === PO.cut ? '<tr class="rest"><td colspan="4">쉬는 시간</td></tr>' : '')
+    + `<tr><td class="who">${x.g ? '단체작품' : x.who.map(p => esc((p.g ? p.g + '기 ' : '') + p.n)).join('<br>')}</td><td class="wt">${esc(x.w.t || '')}</td><td class="mt">${esc(matOf(x))}</td><td class="no">${esc(x.loc)}</td></tr>`).join('');
   const title = X.ex.title || '';
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} 리플렛</title>
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Gowun+Batang:wght@700&display=swap" rel="stylesheet">
@@ -1177,7 +1184,7 @@ svg .badge circle{fill:var(--head)}svg .badge text{fill:#fff;font-weight:700;fon
 table{width:100%;border-collapse:collapse;font-size:.74em;line-height:1.35}
 th,td{border:.25mm solid #9aa09a;padding:1.1mm 1.2mm;text-align:center;vertical-align:middle}
 th{font-weight:700;background:#f1f3ef;color:var(--head)}
-td.no{font-weight:800;color:var(--head);width:7mm}
+td.no{font-weight:800;color:var(--head);width:10mm;text-align:center}tr.rest td{text-align:center;font-weight:800;letter-spacing:.25em;background:#f1efe8;color:var(--head)}
 td.who{width:22mm}td.mt{width:23mm;color:#3e443f}
 .empty{color:#9aa09a;text-align:center;margin-top:30mm;font-size:.9em;line-height:1.7}
 .tick{position:absolute;width:.25mm;height:3mm;background:#c8ccc6}
@@ -1208,9 +1215,9 @@ td.who{width:22mm}td.mt{width:23mm;color:#3e443f}
 <div class="cap">안쪽 면 (2쪽) · 양면 인쇄는 짧은 쪽으로 넘기기</div>
 <div class="page">
   <div class="pn fit">${secBlock(B)}</div>
-  <div class="pn fit wk"><h2>작품 소개</h2>${rows ? `<table><thead><tr><th>번호</th><th>이름 (기수)</th><th>작품 이름</th><th>재료</th></tr></thead><tbody class="t1">${rows}</tbody></table>` : '<div class="empty">출품 기획서가 들어오면<br>여기에 작품 표가 생겨요</div>'}</div>
+  <div class="pn fit wk"><h2>작품 발표 순서</h2>${rows ? `<table><thead><tr><th>이름 (기수)</th><th>작품 이름</th><th>재료</th><th>작품 위치</th></tr></thead><tbody class="t1">${rows}</tbody></table>` : '<div class="empty">출품 기획서가 들어오면<br>여기에 작품 표가 생겨요</div>'}</div>
   <div class="pn fit p3"><div class="alum">${secBlock(C) || `<div class="empty">[소개] 탭의 동문 축사가<br>여기에 들어가요</div>`}</div>
-    <div class="wk2" hidden><table><thead><tr><th>번호</th><th>이름 (기수)</th><th>작품 이름</th><th>재료</th></tr></thead><tbody class="t2"></tbody></table></div></div>
+    <div class="wk2" hidden><table><thead><tr><th>이름 (기수)</th><th>작품 이름</th><th>재료</th><th>작품 위치</th></tr></thead><tbody class="t2"></tbody></table></div></div>
   <span class="tick" style="left:99mm;top:0"></span><span class="tick" style="left:198mm;top:0"></span><span class="tick" style="left:99mm;bottom:0"></span><span class="tick" style="left:198mm;bottom:0"></span>
 </div>
 <script>

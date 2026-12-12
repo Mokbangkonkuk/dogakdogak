@@ -53,6 +53,11 @@ main{max-width:620px;margin:0 auto;padding:0 20px 40px;position:relative;z-index
 .info dt{color:var(--muted);font-size:12.5px;padding-top:1px}
 .info dd{margin:0;white-space:pre-line;font-weight:500}
 section.s{padding:44px 0 0}
+.presh{background:var(--accent);color:var(--on-accent);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:3px}.presh span{font-size:12.5px;opacity:.85}.presh b{font-size:20px}
+.plist{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}.plist li{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.plist .pn{width:22px;flex:none;text-align:center;font-size:12px;font-weight:800;color:var(--dim)}.plist .pw{flex:1;min-width:0;display:flex;flex-direction:column}.plist .pw b{font-size:15px}.plist .pw em{font-style:normal;font-size:12.5px;color:var(--muted)}
+.plist .ploc{flex:none;font:inherit;font-size:12px;font-weight:800;color:var(--accent);background:var(--soft);border:0;border-radius:999px;padding:5px 10px;cursor:pointer}
+.plist li.prest{background:none;border:0;padding:2px 0;justify-content:center;gap:10px;color:var(--wood);font-size:13px;font-weight:800}.plist li.prest i{flex:1;border-top:1.5px dashed currentColor;opacity:.5}
 h2{font-family:var(--head);font-size:23px;margin:0 0 14px;letter-spacing:-.02em;display:flex;align-items:baseline;gap:10px}
 h2 small{font-family:var(--font);font-size:13px;color:var(--muted);font-weight:400}
 .intro p{margin:0 0 1em;white-space:pre-line}
@@ -296,6 +301,23 @@ const objHTML = o => [o.n ? `<span>${esc(o.n)}</span>` : '', esc(o.m || '')].fil
 function hi(s){ s = esc(s); if (!Q) return s; const q = esc(Q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return s.replace(new RegExp(q, 'gi'), m => `<mark>${m}</mark>`); }
 const match = w => !Q || [w.t, ...(w.who || []).map(p => p.n), ...(w.objs || []).map(o => o.n + ' ' + o.m)].join(' ').toLowerCase().includes(Q.toLowerCase());
 const isGrp = w => ((DATA && DATA.guide && DATA.guide.grp) || []).includes(w.id);   // 50판: 단체작품은 대표 오브제 하나만
+/* 63b판: 작품 발표 순서 — 기수 낮은 순 → 같은 기수는 이름 가나다 → 단체작품은 맨 뒤 · 25점 이상이면 앞 5 : 뒤 4 사이에 쉬는 시간 */
+function presOrder(works, loc){
+  const gn = p => { const g = Number(p && p.g); return g > 0 ? g : 999; };
+  const L = (works || []).map((w, i) => { const who = (w.who || []).map((p, k) => ({ p, k })).sort((a, b) => gn(a.p) - gn(b.p) || a.k - b.k).map(x => x.p), lead = who[0] || {};
+    return { w, i, g: isGrp(w), who, lg: gn(lead), ln: String(lead.n || ''), loc: loc[w.id] || '' }; });
+  L.sort((x, y) => (x.g - y.g) || (x.lg - y.lg) || x.ln.localeCompare(y.ln, 'ko') || (x.i - y.i));
+  let cut = -1;
+  if (L.length >= 25){ cut = Math.round(L.length * 5 / 9); while (cut > 0 && cut < L.length && !L[cut].g && !L[cut - 1].g && L[cut].ln === L[cut - 1].ln && L[cut].lg === L[cut - 1].lg) cut--; }
+  return { L, cut };
+}
+/* 발표회 시간(시작 30분 전 ~ 끝)이면 맨 위에 발표 순서 · 주소 끝에 ?pres=1 이면 언제든 */
+function presNow(ev){
+  if (/[?&]pres=1/.test(location.search)) return true;
+  if (!ev || !ev.d || !ev.o) return false;
+  const st = new Date(ev.d + 'T' + ev.o + ':00'), en = ev.c ? new Date(ev.d + 'T' + ev.c + ':00') : new Date(st.getTime() + 3 * 3600e3), t = Date.now();
+  return t >= st.getTime() - 30 * 60e3 && t <= en.getTime();
+}
 const INSTA = 'mokbang_konkuk';   // 50판: 동아리 인스타그램 아이디 (@ 없이)
 function workHTML(w){
   const long = (w.d || '').length > 170;
@@ -331,6 +353,10 @@ function render(){
   const secHTML = (x, i, id) => `<section class="s tx"${id ? ` id="${id}"` : ''}>${x.t ? `<h2>${esc(x.t)}</h2>` : ''}<div class="intro">${x.b.trim().split(/\n\s*\n/).map(p => `<p>${esc(p.trim().replace(/\s*\n\s*/g, ' '))}</p>`).join('')}</div>${x.s ? `<div class="sg">${esc(x.s)}</div>` : ''}</section>`;
   $('#nav').hidden = false;
   $('#nav').innerHTML = `${pre.length || post.length ? `<a href="#${pre.length ? 'intro' : 'more'}">소개</a>` : ''}${hasMap ? '<a href="#map">지도</a>' : ''}<a href="#works">작품</a>`;
+  const locOf = {}, locId = {}; stops.forEach(st => st.ws.forEach(w => { if (!locOf[w.id]){ locOf[w.id] = st.n; locId[w.id] = st.id; } }));
+  const PO = presNow(g.ev) ? presOrder(d.works, locOf) : null, ev = g.ev || {};
+  const presHTML = PO && PO.L.length ? `<section class="s pres" id="pres"><div class="presh"><span>지금은 발표회 시간${ev.o ? ` · ${esc(ev.o)}${ev.c ? ' – ' + esc(ev.c) : ''}` : ''}</span><b>작품 발표 순서</b><span>${PO.L.length}점${PO.cut > 0 ? ` · ${PO.cut}번째 뒤 쉬는 시간` : ''}</span></div>
+    <ol class="plist">${PO.L.map((x, k) => (k === PO.cut ? '<li class="prest"><i></i>쉬는 시간<i></i></li>' : '') + `<li><span class="pn">${k + 1}</span><span class="pw"><b>${esc(x.w.t || '')}</b><em>${x.g ? '단체작품' : x.who.map(p => esc(p.n + (p.g ? ` (${p.g}기)` : ''))).join(' · ')}</em></span>${x.loc ? `<button class="ploc" data-loc="${esc(locId[x.w.id])}">위치 ${x.loc}</button>` : ''}</li>`).join('')}</ol></section>` : '';
   const total = (d.works || []).length, label = (g.label || '').trim() || '목공 동아리 목방 전시회';
   $('#app').innerHTML = `
   <div class="hero">
@@ -340,6 +366,7 @@ function render(){
   </div>
   ${club ? `<details class="club" id="club"><summary><span>${esc(club.t)}</span><em class="tg" aria-hidden="true"></em></summary>
     <div class="intro">${club.b.trim().split(/\n\s*\n/).map(p => `<p>${esc(p.trim())}</p>`).join('')}</div></details>` : ''}
+  ${presHTML}
   ${pre.map((x, i) => secHTML(x, i, i ? '' : 'intro')).join('')}
   ${hasMap ? `<section class="s" id="map"><h2>전시장 지도</h2><div class="mapbox${BIG ? ' big' : ''}" id="mapbox"></div>
     <div class="maptools"><span>${stops.length ? '숫자 순서대로 둘러보면 좋아요 · 숫자를 누르면 작품 설명' : ''}</span><button id="bigb">${BIG ? '작게 보기' : '크게 보기'}</button></div>
