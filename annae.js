@@ -56,7 +56,8 @@ const K = {
   floor: { name: '바닥 자리', w: 80, h: 80, holds: true, one: true, hint: '바닥에 놓는 작품 · 한 점' },
   wall:  { name: '입간판', w: 91, h: 8, fixed: true, hint: '가로 91 cm · 우리만 봐요' },
   cloth: { name: '천', w: 180, h: 6, hint: '안내서엔 벽으로 보여요 · 길이 직접' },   // 62l판
-  light: { name: '조명', w: 60, h: 60, hint: '비추는 곳 · 우리만 봐요' },   // 63g판: 안내 화면 · 리플렛엔 안 보여요
+  light: { name: '조명', w: 60, h: 60, hint: '비추는 곳 · 28개 한정 · 우리만 봐요' },   // 63g판: 안내 화면 · 리플렛엔 안 보여요
+  rail:  { name: '전구 레일', w: 105, h: 6, fixed: true, hint: '길이 105 cm · 24개 한정 · 우리만 봐요' },   // 63h판: 안내 화면 · 리플렛엔 안 보여요
   custom: { name: '직접 넣기', w: 120, h: 80, holds: true, hint: '거울 · 포토존처럼 이름을 직접 · 작품도 올려요' },   // 62m판
   tv:    { name: 'TV', w: 120, h: 10, hint: '포스터를 보여 주는 TV · 지도에 표시만' },
   door:  { name: '입구', w: 120, h: 20 },
@@ -65,6 +66,10 @@ const K = {
   zone:  { name: '구역', w: 300, h: 200 },
 };
 const HOLDS = k => !!(K[k] && K[k].holds);
+/* 63h판: 한정 수량 — 넘으면 막지 않고 알려만 줘요 */
+const LIMIT = { rail: 24, light: 28 };
+const limTxt = (k, n) => LIMIT[k] ? (n > LIMIT[k] ? `${K[k].name} ${n}개 · ${LIMIT[k]}개뿐이에요` : `${K[k].name} ${n} / ${LIMIT[k]}`) : `${K[k].name} ${n}`;
+function limitWarn(k){ if (!LIMIT[k]) return; const n = S.D.map.items.filter(it => it.k === k).length; if (n > LIMIT[k]) toast(`${K[k].name}은 ${LIMIT[k]}개뿐이에요 · 지금 ${n}개`); }
 
 /* 출품 기획서 → 관람객에게 보일 작품 (Annae.gs의 gaWorks_와 같은 규칙. 학번은 넣지 않아요) */
 const cut = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
@@ -244,6 +249,7 @@ function mapSVG(D, o){
   layer('zone').forEach(it => { s += `<g data-g="${it.id}"${RT(it)}><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${BR * 0.3}" class="zone" stroke-width="${sw}" stroke-dasharray="${sw * 4} ${sw * 3}"/>${it.lab ? `<text x="${it.x + BR * 0.4}" y="${it.y + BR * 0.95}" class="zl" font-size="${BR * 0.8}">${esc(it.lab)}</text>` : ''}</g>`; });
   // 62l판: 입간판은 설치하는 우리만 · 천은 관람객에게 벽으로 보여요
   if (!o.guest) layer('wall').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="wall"${RT(it)}/>`; });
+  if (!o.guest) layer('rail').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) / 2}" class="rail"${RT(it)}/>`; });   // 63h판: 전구 레일도 우리만
   layer('cloth').forEach(it => { s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" class="${o.guest ? 'wall' : 'cloth'}"${RT(it)}/>`; });
   layer('tv').forEach(it => { const vert = it.h > it.w, fs = BR * 0.7;   // 62d판: 포스터 보여 주는 TV (표시만)
     s += `<g data-g="${it.id}"><rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * 0.2}" class="tv"${RT(it)}/><text x="${vert ? it.x + it.w + fs * 0.4 : cx(it)}" y="${vert ? cy(it) + fs * 0.35 : it.y + it.h + fs * 1.05}" text-anchor="${vert ? 'start' : 'middle'}" class="dl" font-size="${fs}">${esc(it.lab || 'TV')}</text></g>`; });
@@ -570,6 +576,7 @@ async function prevGo(){
 /* ---------- 전시회장 구성 탭 (전시대 배치 · 관람 순서) ---------- */
 /* 62c판: 전시대 · 벽 그리기 — 작품 놓는 자리 3개를 크게, 누르고 → 지도에서 놓을 곳 누르기, 고른 것 옆에 작은 단추 */
 const TICO = {
+  rail: '<path d="M2 7h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 7v3M11 7v3M16 7v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="6" cy="13" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="11" cy="13" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="13" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
   light: '<path d="M8 14.5a5 5 0 1 1 6 0V16H8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 18.5h4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   stand: '<rect x="5" y="5" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
   table: '<rect x="2" y="8" width="18" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>',
@@ -585,8 +592,8 @@ const TICO = {
   tv: '<rect x="2" y="5" width="18" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 19h6M11 16v3" stroke="currentColor" stroke-width="1.8"/>',
   row: '<rect x="2" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/>' };
 const tico = (k, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 22 22" aria-hidden="true">${TICO[k]}</svg>`;
-const MAIN_T = ['stand', 'table', 'hang', 'floor'], DECO_T = ['wall', 'cloth', 'light', 'tv', 'door', 'exit', 'text', 'zone', 'custom'];
-const SIZE_TXT = { stand: '39.5 × 39.5 cm', wall: '가로 91 cm' };
+const MAIN_T = ['stand', 'table', 'hang', 'floor'], DECO_T = ['wall', 'cloth', 'light', 'rail', 'tv', 'door', 'exit', 'text', 'zone', 'custom'];
+const SIZE_TXT = { stand: '39.5 × 39.5 cm', wall: '가로 91 cm', rail: '길이 105 cm' };
 function tabMap(){
   const D = S.D, M = D.map;
   $('#tab').innerHTML = `
@@ -651,7 +658,7 @@ function drawTb(){
     const canRot = it.k !== 'stand' && it.k !== 'light';
     tb.innerHTML = `<span class="tb-k">${tico(it.k, 16)}${esc(K[it.k].name)}</span>${size}<i></i>`
       + (canRot ? '<button data-a="rot" title="R 키">↻ 돌리기</button>' : '') + (!['door', 'exit', 'hang', 'light'].includes(it.k) ? `<button data-a="tilt" title="누를 때마다 45°씩 · Shift + R">⟳ 기울이기</button>` : '') + '<button data-a="dup">복사</button>'
-      + (it.k !== 'wall' && it.k !== 'cloth' ? `<button data-a="tb-name">${it.k === 'text' ? '글씨' : '이름'}</button>` : '') + '<button data-a="del" class="red">지우기</button>';
+      + (it.k !== 'wall' && it.k !== 'cloth' && it.k !== 'rail' ? `<button data-a="tb-name">${it.k === 'text' ? '글씨' : '이름'}</button>` : '') + '<button data-a="del" class="red">지우기</button>';
     tb.dataset.id = it.id;
   }
   tb.hidden = false;
@@ -697,7 +704,7 @@ function drawMap(fit){
   svg.setAttribute('viewBox', r.vb); svg.innerHTML = r.body + rsz + msv;
   svg.classList.toggle('placing', !!S.place);
   const h = $('#maphint'), c = {}; S.D.map.items.forEach(it => { c[it.k] = (c[it.k] || 0) + 1; });
-  const cnt = ['stand', 'table', 'hang', 'wall', 'cloth', 'light'].filter(k => c[k]).map(k => `${K[k].name} ${c[k]}`).join(' · ');
+  const cnt = ['stand', 'table', 'hang', 'wall', 'cloth', 'light', 'rail'].filter(k => c[k]).map(k => limTxt(k, c[k])).join(' · ');
   if (h) h.textContent = S.pick ? `보는 순서대로 전시대를 눌러 주세요 (${S.pick.length} / ${S.D.order.length})`
     : S.place ? (MAIN_T.includes(S.place) ? '계속 누르면 계속 놓여요 · R 키로 가로 · 세로 돌리기 · Esc로 끝' : '한 번 누르면 놓여요 · R 키로 가로 · 세로 돌리기')
     : ms.length > 1 ? `${ms.length}개 골랐어요 · 끌면 같이 옮겨져요 · Option(Alt) 누른 채 끌면 복사 · 화살표 키로 조금씩`
@@ -715,7 +722,7 @@ function addItem(k, at, exact){
   let x = snap10(Math.max(0, Math.min(M.W - d.w, c.x - d.w / 2))), y = snap10(Math.max(0, Math.min(M.H - d.h, c.y - d.h / 2)));
   if (!exact) while (M.items.some(it => it.x === x && it.y === y)){ x += 20; y += 20; }
   const it = { id: uid(), k, x, y, w: d.w, h: d.h, lab: '' }; if (HOLDS(k)) it.ws = [];
-  snap(); M.items.push(it); S.sel = it.id; markDirty(); drawMap(); drawSel(); drawOrder();
+  snap(); M.items.push(it); S.sel = it.id; markDirty(); drawMap(); drawSel(); drawOrder(); limitWarn(k);
   return it;
 }
 function drawMulti(){
@@ -748,7 +755,7 @@ function drawSel(){
   const ph = { stand: '예: 창가 쪽', table: '예: 소품 테이블', hang: '예: 창문 쪽 벽', floor: '예: 입구 옆', tv: 'TV', door: '입구', exit: '출구', text: '예: 창문 쪽', zone: '예: 38기 작품', wall: '', cloth: '', light: '예: 집게 조명', custom: '예: 거울 · 포토존' }[it.k];
   el.innerHTML = `<div class="sub stack">
     <div class="row" style="align-items:flex-end;gap:12px">
-      ${it.k !== 'wall' && it.k !== 'cloth' ? `<div style="flex:1;min-width:160px"><label class="f">${esc(K[it.k].name)}${n ? ` · ${n}번` : ''} · ${it.k === 'text' ? '보일 글씨' : '이름 (선택)'}</label><input class="inp" id="sel-lab" data-it="lab" maxlength="40" value="${esc(it.lab)}" placeholder="${esc(ph)}"></div>` : `<b style="flex:1">${esc(K[it.k].name)}</b>`}
+      ${it.k !== 'wall' && it.k !== 'cloth' && it.k !== 'rail' ? `<div style="flex:1;min-width:160px"><label class="f">${esc(K[it.k].name)}${n ? ` · ${n}번` : ''} · ${it.k === 'text' ? '보일 글씨' : '이름 (선택)'}</label><input class="inp" id="sel-lab" data-it="lab" maxlength="40" value="${esc(it.lab)}" placeholder="${esc(ph)}"></div>` : `<b style="flex:1">${esc(K[it.k].name)}</b>`}
       <div class="nudge"><span class="f">조금씩 옮기기</span><div><button data-nx="-1" aria-label="왼쪽">←</button><button data-ny="-1" aria-label="위">↑</button><button data-ny="1" aria-label="아래">↓</button><button data-nx="1" aria-label="오른쪽">→</button></div></div>
     </div>
     ${holds ? `<div><label class="f">올린 작품 <span class="muted">(${(it.ws || []).length}점 · 고르면 관람 순서에 들어가요)</span></label>${worksPicker(it)}</div>` : ''}
@@ -885,7 +892,7 @@ function tabPlace(){
     return `<div class="pl-gh" data-drop-h="${it.id}">${plIc(it)}<b>${esc(plTitle(D, it))}</b><span class="muted small">${ws.length}점${K[it.k].one ? '' : ' · 여러 점'}</span><span class="sp"></span><button class="pl-add" data-pl="add" data-h="${it.id}">+ ${plAct(it)}</button></div>${ws.map(w => plRow(w, 'move')).join('')}`; };
   $('#tab').innerHTML = `<div class="pl">
     <div class="pl-l"><div class="pl-mapc">${S.plPick ? `<div class="pl-pickbar">${esc((W.find(w => w.id === S.plPick) || {}).t || '작품')} · 놓을 자리를 눌러요<button data-pl="unpick">취소</button></div>` : ''}<svg id="plmap" viewBox="${m.vb}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="전시회장 지도 · 자리를 누르면 열려요">${m.body}</svg></div>
-      <div class="pl-leg"><span><i class="lg-st"></i>전시대 · 테이블</span><span><i class="lg-hg"></i>벽 걸이 자리</span><span><i class="lg-fl"></i>바닥 자리</span><span><i class="lg-has"></i>작품 있음</span>${D.map.items.some(x => x.k === 'light') ? '<span><i class="lg-lt"></i>조명</span>' : ''}</div>
+      <div class="pl-leg"><span><i class="lg-st"></i>전시대 · 테이블</span><span><i class="lg-hg"></i>벽 걸이 자리</span><span><i class="lg-fl"></i>바닥 자리</span><span><i class="lg-has"></i>작품 있음</span>${D.map.items.some(x => x.k === 'light') ? '<span><i class="lg-lt"></i>조명</span>' : ''}${D.map.items.some(x => x.k === 'rail') ? '<span><i class="lg-rl"></i>전구 레일</span>' : ''}</div>
       <p class="muted small" style="margin:4px 4px 0">지도에서 자리를 누르면 그 자리가 열려요</p></div>
     <div class="pl-r">
       <div class="pl-prog"><b>${placed}</b><span class="muted small">/ ${W.length}점 놓음</span><span class="pl-bar"><i style="width:${pct}%"></i></span>${W.length ? (left.length ? `<span class="pl-left">남은 ${left.length}점</span>` : '<span class="pl-done">다 놓았어요</span>') : ''}</div>
@@ -1173,7 +1180,7 @@ h2{font-family:"Nanum Myeongjo",serif;font-weight:800;color:var(--head);font-siz
 .mapb{border:.3mm solid #cfd3cc;border-radius:2mm;padding:1.5mm;background:#fff}.mapcap{margin:1.2mm 0 0;font-size:7.5pt;color:#6b706a}
 .mapb svg{display:block;width:100%;height:auto}
 svg .floor{fill:#fff;stroke:#2a2f2b}svg .cust{fill:#f1f3f1;stroke:none}svg .cl{fill:#2a2f2b;font-family:sans-serif;font-weight:700}svg .zone{fill:#eef0ec;stroke:#a9aea7}svg .zl{fill:#6a706a;font-family:sans-serif;font-weight:600}
-svg .wall{fill:#2a2f2b}svg .lgt{fill:#ffd54a;fill-opacity:.22;stroke:#e0a400}svg .lgd{fill:#ffc21a;stroke:#fff}svg .lgl{fill:#9a7000;font-weight:700;font-family:sans-serif}svg .door{fill:var(--deco)}svg .door.exit{fill:#9aa29e}svg .dl{fill:#2a2f2b;font-weight:700;font-family:sans-serif}svg .tx{fill:#6a706a;font-family:sans-serif}
+svg .wall{fill:#2a2f2b}svg .lgt{fill:#ffd54a;fill-opacity:.22;stroke:#e0a400}svg .lgd{fill:#ffc21a;stroke:#fff}svg .lgl{fill:#9a7000;font-weight:700;font-family:sans-serif}svg .rail{fill:#c99700}svg .door{fill:var(--deco)}svg .door.exit{fill:#9aa29e}svg .dl{fill:#2a2f2b;font-weight:700;font-family:sans-serif}svg .tx{fill:#6a706a;font-family:sans-serif}
 svg .hold{fill:#fff;stroke:#a9aea7}svg .hold.has{stroke:#2a2f2b;fill:#eef0ec}svg .hold.hang{fill:#d6dbd6;stroke:none}svg .hold.hang.has{fill:#9dbaa8}svg .hold.floor{fill:#fff;stroke:#8f968f;stroke-dasharray:.1 9;stroke-linecap:round}svg .hold.floor.has{fill:#eef0ec;stroke:#2a2f2b}svg .fdot{fill:#a9aea7}svg .cic{fill:none;stroke:#2a2f2b;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}svg .tv{fill:#2a2f2b}svg .route{stroke:var(--deco);opacity:.8;stroke-linecap:round}svg .arw{fill:var(--deco)}
 svg .badge circle{fill:var(--head)}svg .badge text{fill:#fff;font-weight:700;font-family:sans-serif}
 .where{display:flex;align-items:center;gap:2.2mm;justify-content:center;margin:2.6mm 0 0;font-size:.95em}
@@ -1434,7 +1441,7 @@ function wire(){
         else if (it.r){ const cx0 = it.x + it.w / 2, cy0 = it.y + it.h / 2; delete it.r; [it.w, it.h] = [it.h, it.w]; it.x = cx0 - it.w / 2; it.y = cy0 - it.h / 2; } else it.r = 45;
         markDirty(); drawMap(); drawSel(); return; }
       if (k === 'rot' && it){ snap(); const cx = it.x + it.w / 2, cy = it.y + it.h / 2; [it.w, it.h] = [it.h, it.w]; it.x = snap10(cx - it.w / 2); it.y = snap10(cy - it.h / 2); markDirty(); drawMap(); drawSel(); return; }
-      if (k === 'dup' && it){ snap(); const c = Object.assign(clone(it), { id: uid(), x: it.x + 20, y: it.y + 20 }); if (c.ws) c.ws = []; S.D.map.items.push(c); S.sel = c.id; markDirty(); drawMap(); drawSel(); drawOrder(); return; }
+      if (k === 'dup' && it){ snap(); const c = Object.assign(clone(it), { id: uid(), x: it.x + 20, y: it.y + 20 }); if (c.ws) c.ws = []; S.D.map.items.push(c); S.sel = c.id; markDirty(); drawMap(); drawSel(); drawOrder(); limitWarn(c.k); return; }
       if (k === 'del' && it){ snap(); S.D.map.items = S.D.map.items.filter(x => x.id !== it.id); S.sel = null; normalize(S.D, S.works); markDirty(); drawMap(); drawSel(); drawOrder(); toast('지웠어요. ↶ 단추로 되돌릴 수 있어요'); return; }
       return;
     }
@@ -1652,7 +1659,7 @@ svg .grid{stroke:var(--line)}
 svg .zone{fill:var(--soft);stroke:var(--dim);fill-opacity:.6}
 svg .zl{fill:var(--muted);font-weight:600}
 .tb-tilt{display:inline-flex;gap:2px}.tb-tilt button{min-width:34px;font-size:16px}.tb-tilt button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
-svg .wall{fill:#a9b0ac}svg .lgt{fill:#ffd54a;fill-opacity:.22;stroke:#e0a400}svg .lgd{fill:#ffc21a;stroke:#fff}svg .lgl{fill:#9a7000;font-weight:700;font-family:sans-serif}
+svg .wall{fill:#a9b0ac}svg .lgt{fill:#ffd54a;fill-opacity:.22;stroke:#e0a400}svg .lgd{fill:#ffc21a;stroke:#fff}svg .lgl{fill:#9a7000;font-weight:700;font-family:sans-serif}svg .rail{fill:#c99700}
 svg .cloth{fill:var(--ink)}
 svg .cust{fill:#fff0da;stroke:none}svg .cust.focus{stroke:var(--plhi);stroke-width:6px;vector-effect:non-scaling-stroke}svg .cust.drop{stroke:var(--plhi)!important;stroke-width:8px!important;vector-effect:non-scaling-stroke}svg .cl{fill:#a0601a;font-weight:800;font-family:inherit}svg .cic{fill:none;stroke:#a0601a;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 svg .fdot{fill:#a9b5ae}
@@ -1684,7 +1691,7 @@ svg .hold.hang{fill:var(--line);stroke:none}svg .hold.hang.has{fill:var(--hang)}
 .pl-r{grid-area:side;position:sticky;top:64px;display:flex;flex-direction:column;gap:9px;min-width:0;max-height:calc(100vh - 90px);overflow:auto;padding:2px 6px 10px 2px;margin:-2px}
 .pl .pl-row{box-shadow:0 4px 14px var(--shd),0 0 0 1px var(--line)}
 .pl-mapc svg .hold{fill:#fff}.pl-mapc svg .hold.has{fill:color-mix(in srgb,var(--accent) 42%,#fff);stroke:var(--accent)}.pl-mapc svg .hold.hang.has{fill:var(--accent);stroke:var(--accent)}.pl-mapc svg .cust.has{fill:#f7c98a}
-.lg-lt{display:inline-block;width:12px;height:12px;border-radius:50%;background:#ffe58a;border:1.5px solid #e0a400}.lg-has{display:inline-block;width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--accent) 42%,#fff);border:1.5px solid var(--accent)}
+.lg-rl{display:inline-block;width:16px;height:5px;border-radius:3px;background:#c99700;vertical-align:middle}.lg-lt{display:inline-block;width:12px;height:12px;border-radius:50%;background:#ffe58a;border:1.5px solid #e0a400}.lg-has{display:inline-block;width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--accent) 42%,#fff);border:1.5px solid var(--accent)}
 .pl .pl-mapc{background:color-mix(in srgb,var(--soft) 30%,var(--bg));box-shadow:inset 0 0 0 1px var(--line)}
 .pl-prog{display:flex;align-items:center;gap:6px;min-height:28px}.pl-prog>b{font-size:17px}
 .pl-bar{flex:1;height:8px;border-radius:4px;background:var(--line);margin:0 10px 0 8px;min-width:40px}.pl-bar i{display:block;height:100%;border-radius:4px;background:var(--accent);position:relative;min-width:8px}
