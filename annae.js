@@ -80,7 +80,7 @@ function clothLen(){
 function setClothLen(it){ if (!it || it.k !== 'cloth') return; const v = Math.round(Math.max(it.w, it.h)); if (v < 20) return; S.clothLen = v; try { localStorage.setItem(CLOTH_LS, String(v)); } catch(_){} }
 const dimOf = k => k === 'cloth' ? { w: clothLen(), h: K.cloth.h } : { w: K[k].w, h: K[k].h };
 /* 63i판: 겹친 것 — 입간판 위에 천을 씌우는 식으로 위 · 아래 순서를 보며 고르기 */
-const RANK = { wall: 1, rail: 2, cloth: 3, tv: 4, stand: 5, table: 5, hang: 5, floor: 5, custom: 5, light: 7 };
+const RANK = { wall: 1, cloth: 2, rail: 3, tv: 4, stand: 5, table: 5, hang: 5, floor: 5, custom: 5, light: 7 };
 function bbox(it){
   if (!it.r) return { x0: it.x, y0: it.y, x1: it.x + it.w, y1: it.y + it.h };
   const a = it.r * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), cx = it.x + it.w / 2, cy = it.y + it.h / 2, hw = (it.w * c + it.h * sn) / 2, hh = (it.w * sn + it.h * c) / 2;
@@ -640,7 +640,7 @@ function tabMap(){
     <div class="dt-r">
       <div class="row dt-room"><label class="f" style="margin:0">방 크기</label>
         <input class="inp n" type="number" inputmode="decimal" step="0.5" min="2" max="100" data-room="W" value="${M.W / 100}" aria-label="가로 m"><span class="muted small">m ×</span>
-        <input class="inp n" type="number" inputmode="decimal" step="0.5" min="2" max="100" data-room="H" value="${M.H / 100}" aria-label="세로 m"><span class="muted small">m</span><span class="sp"></span>
+        <input class="inp n" type="number" inputmode="decimal" step="0.5" min="2" max="100" data-room="H" value="${M.H / 100}" aria-label="세로 m"><span class="muted small">m</span><span class="sp"></span>${DESK3() ? '<button class="v3open" data-a="v3" title="컴퓨터에서만">입체로 보기</button>' : ''}
 </div>
       <div class="mapwrap"><div class="zoom"><button data-z="-1" aria-label="작게">−</button><button data-z="0">맞추기</button><button data-z="1" aria-label="크게">+</button><button data-a="undo" aria-label="되돌리기">↶</button></div>
         <div class="mapbox" id="mapbox"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
@@ -1431,6 +1431,7 @@ function wire(){
       if (k === 'qr-sheet') return openSheet('qr');
       if (k === 'design'){ if (S.dirty) toast('쓰던 내용은 이 기기에 남아 있어요'); return DG.openSangju('design'); }
       if (k === 'undo') return undo();
+      if (k === 'v3') return open3D();
       if (k === 'clear-all'){   // 62h판: 지도 안 전체 지우기 (입구 · 출구는 남김 · 두 번 눌러야 지워짐 · ↶ 되돌리기)
         const M = S.D.map, n = M.items.filter(it => it.k !== 'door' && it.k !== 'exit').length;
         if (!n) return toast('지울 게 없어요');
@@ -1529,6 +1530,7 @@ function wire(){
   plWireDrag();
   root.addEventListener('pointercancel', () => { drag = null; });
   document.addEventListener('keydown', e => {
+    if (S.v3) return;   // 63k판: 입체 화면이 열려 있으면 그쪽 단추만
     if (host && !host.hidden && S.plSheet && e.key === 'Escape'){ S.plSheet = null; return tabPlace(); }
     if (host && !host.hidden && S.tab === 'works' && S.plPick && e.key === 'Escape'){ S.plPick = null; return tabPlace(); }
     if (host && !host.hidden && S.tab === 'works' && e.key === 'Enter' && root.activeElement && root.activeElement.classList && root.activeElement.classList.contains('pl-drag')){ e.preventDefault(); root.activeElement.click(); return; }
@@ -1576,6 +1578,187 @@ const Mock = {
 function peek(){ return { exhId: X.exhId, tab: S.tab, D: S.D, A: S.A, sel: S.sel, dirty: S.dirty, root }; }
 function reset(){ Object.assign(S, { A: null, D: null, sel: null, pick: null, undo: [], dirty: false, restored: false, multi: false }); Object.assign(X, { exhId: '', ex: null, list: [] }); S.themeFor = null; }
 window.dgAnnae = { admin, peek, reset, mapSVG, pubWorks, invData: () => invData(normalize(clone(S.D), S.works)) };
+
+/* ---------- 63k판: 입체로 보기 · 고치기 (컴퓨터에서만) ---------- */
+/* 높이 (cm) — 입간판 · 천 2 m · 전시대 89 cm · 긴 테이블 70 cm · 전구 레일은 입간판 위 */
+const DESK3 = () => { try { return matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 900; } catch(_){ return false; } };
+const THREE_URLS = ['https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js', 'https://unpkg.com/three@0.170.0/build/three.module.min.js'];
+let T3 = null;
+async function loadThree(){ if (T3) return T3; let err; for (const u of THREE_URLS){ try { T3 = await import(u); return T3; } catch(e){ err = e; } } throw err; }
+const H3 = { wall: 200, cloth: 200, rail: 200, stand: 89, table: 70 };
+const H3TXT = { wall: '높이 2 m', cloth: '높이 2 m', stand: '높이 89 cm', table: '높이 70 cm', rail: '입간판 위 (2 m)' };
+const C3 = { stand: '#e8e2d6', table: '#d8c3a5', wall: '#cdd3cf', cloth: '#2b2f2c', rail: '#c99700', tv: '#1d211f', hang: '#bcd3c1', floor: '#cfd8d1', custom: '#ffe1b8', door: '#5d7d68', exit: '#9aa29e', zone: '#dde4dd', has: '#7fb08f' };
+const V3 = {};
+async function open3D(){
+  if (!DESK3()) return toast('입체로 보기는 컴퓨터에서 열 수 있어요');
+  if (S.v3) return;
+  S.place = null; S.pick = null; S.msel = []; S.sel = null; S.v3 = true; drawMap(); drawSel();
+  const ov = document.createElement('div'); ov.className = 'v3'; ov.id = 'v3';
+  ov.innerHTML = `<div class="v3-top"><b>입체로 보기</b><span class="v3-h">입간판 · 천 2 m · 전시대 89 cm · 긴 테이블 70 cm · 전구 레일은 입간판 위</span><span class="sp"></span>
+    <div class="v3-vw"><button data-v3="iso" aria-pressed="true">비스듬히</button><button data-v3="top" aria-pressed="false">위에서</button><button data-v3="eye" aria-pressed="false">입구에서</button></div>
+    <button data-v3="undo" title="Cmd/Ctrl + Z">↶ 되돌리기</button><button data-v3="close" class="v3-x">닫기</button></div>
+    <div class="v3-cv" id="v3cv"><p class="v3-load">불러오는 중…</p></div>
+    <div class="v3-sel" id="v3sel" hidden></div>
+    <p class="v3-tip">끌어서 옮기기 · 빈 곳 끌기 = 돌려 보기 · 오른쪽 끌기 = 밀어 보기 · 휠 = 확대 · 같은 곳 한 번 더 = 아래 것</p>`;
+  root.appendChild(ov);
+  ov.addEventListener('click', v3Click);
+  V3.key = v3Key; window.addEventListener('keydown', V3.key, true);
+  let T; try { T = await loadThree(); } catch(e){ const l = ov.querySelector('.v3-load'); if (l) l.textContent = '입체 화면을 불러오지 못했어요 · 인터넷 연결을 확인해 주세요'; return; }
+  if (!S.v3) return;
+  const cv = ov.querySelector('#v3cv'); cv.innerHTML = '';
+  const rd = new T.WebGLRenderer({ antialias: true }); rd.setPixelRatio(Math.min(2, devicePixelRatio || 1)); cv.appendChild(rd.domElement);
+  const sc = new T.Scene(); sc.background = new T.Color('#eef0ec');
+  const cam = new T.PerspectiveCamera(45, 1, 5, 40000);
+  sc.add(new T.HemisphereLight(0xffffff, 0xaab0a8, 2.2));
+  const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(-700, 1400, 900); sc.add(sun);
+  const world = new T.Group(); sc.add(world);
+  Object.assign(V3, { T, rd, sc, cam, world, cv, ov, pick: [], groups: {}, ray: new T.Raycaster(), gp: new T.Plane(new T.Vector3(0, 1, 0), 0), orb: { th: 0, ph: 1, r: 1000, tx: 0, ty: 0, tz: 0 } });
+  const el = rd.domElement;
+  el.addEventListener('pointerdown', v3Down); el.addEventListener('pointermove', v3Move); el.addEventListener('pointerup', v3Up); el.addEventListener('pointercancel', () => { V3.pd = null; });
+  el.addEventListener('wheel', e => { e.preventDefault(); const o = V3.orb; o.r = Math.max(80, Math.min(9000, o.r * Math.exp(e.deltaY * 0.0012))); v3Cam(); }, { passive: false });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  V3.ro = new ResizeObserver(v3Resize); V3.ro.observe(cv);
+  v3Build(); v3View('iso'); v3Resize();
+}
+function close3D(){
+  if (!S.v3) return; S.v3 = false;
+  window.removeEventListener('keydown', V3.key, true);
+  try { V3.ro && V3.ro.disconnect(); } catch(_){}
+  if (V3.world) v3Clear();
+  try { if (V3.rd){ V3.rd.dispose(); V3.rd.forceContextLoss(); } } catch(_){}
+  const ov = root.querySelector('#v3'); if (ov) ov.remove();
+  for (const k of Object.keys(V3)) delete V3[k];
+  drawMap(); drawSel(); drawOrder();
+}
+function v3Resize(){ if (!V3.rd) return; const r = V3.cv.getBoundingClientRect(); if (!r.width || !r.height) return; V3.rd.setSize(r.width, r.height, false); V3.cam.aspect = r.width / r.height; V3.cam.updateProjectionMatrix(); v3Draw(); }
+function v3Draw(){ if (!V3.rd || V3.raf) return; V3.raf = requestAnimationFrame(() => { V3.raf = 0; if (V3.rd) V3.rd.render(V3.sc, V3.cam); }); }
+function v3Cam(){ const o = V3.orb, s = Math.sin(o.ph); V3.cam.position.set(o.tx + o.r * s * Math.sin(o.th), o.ty + o.r * Math.cos(o.ph), o.tz + o.r * s * Math.cos(o.th)); V3.cam.lookAt(o.tx, o.ty, o.tz); v3Draw(); }
+function v3From(px, py, pz, tx, ty, tz){ const dx = px - tx, dy = py - ty, dz = pz - tz, r = Math.hypot(dx, dy, dz) || 1; Object.assign(V3.orb, { tx, ty, tz, r, ph: Math.acos(Math.max(-1, Math.min(1, dy / r))), th: Math.atan2(dx, dz) }); v3Cam(); }
+function v3View(v){
+  const M = S.D.map, cx = M.W / 2, cz = M.H / 2, big = Math.max(M.W, M.H);
+  if (v === 'top') Object.assign(V3.orb, { tx: cx, ty: 0, tz: cz, r: big * 1.25, ph: 0.02, th: 0 });
+  else if (v === 'eye'){
+    const d = M.items.find(it => it.k === 'door');
+    if (!d){ toast('지도에 입구가 없어요'); return v3View('iso'); }
+    let px = d.x + d.w / 2, pz = d.y + d.h / 2; const k = Math.hypot(cx - px, cz - pz) || 1; px += (cx - px) / k * 40; pz += (cz - pz) / k * 40;
+    return v3From(px, 160, pz, cx, 90, cz), v3Press('eye');
+  }
+  else Object.assign(V3.orb, { tx: cx, ty: 40, tz: cz, r: big * 0.95, ph: 0.92, th: 0.35 });
+  v3Press(v); v3Cam();
+}
+function v3Press(v){ V3.ov && V3.ov.querySelectorAll('.v3-vw [data-v3]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v3 === v)); }
+function v3Clear(){ const w = V3.world; while (w.children.length){ const c = w.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); } V3.pick = []; V3.groups = {}; }
+function v3Mat(c, o){ return new V3.T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.88, metalness: 0 }, o || {})); }
+function v3Box(g, w, h, d, y, mat, id, x, z){ const m = new V3.T.Mesh(new V3.T.BoxGeometry(Math.max(w, 0.5), Math.max(h, 0.5), Math.max(d, 0.5)), mat); m.position.set(x || 0, y + h / 2, z || 0); if (id) { m.userData.id = id; V3.pick.push(m); } g.add(m); return m; }
+function v3Build(){
+  const T = V3.T, M = S.D.map; v3Clear();
+  // 바닥 · 칸 · 방 테두리
+  const room = new T.Group(); V3.world.add(room);
+  v3Box(room, M.W, 2, M.H, -2, v3Mat('#f8f7f2'), null, M.W / 2, M.H / 2);
+  const pts = []; for (let x = 100; x < M.W; x += 100) pts.push(x, 0.3, 0, x, 0.3, M.H); for (let z = 100; z < M.H; z += 100) pts.push(0, 0.3, z, M.W, 0.3, z);
+  const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); room.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0xdadfd8 })));
+  const sk = v3Mat('#3b403c'); v3Box(room, M.W + 8, 8, 4, 0, sk, null, M.W / 2, -2); v3Box(room, M.W + 8, 8, 4, 0, sk, null, M.W / 2, M.H + 2); v3Box(room, 4, 8, M.H, 0, sk, null, -2, M.H / 2); v3Box(room, 4, 8, M.H, 0, sk, null, M.W + 2, M.H / 2);
+  M.items.forEach(it => {
+    if (it.k === 'text') return;
+    const g = new T.Group(); g.position.set(it.x + it.w / 2, 0, it.y + it.h / 2); if (it.r) g.rotation.y = -it.r * Math.PI / 180;
+    const w = it.w, d = it.h, id = it.id, has = (it.ws || []).length > 0;
+    switch (it.k){
+      case 'stand': v3Box(g, w, 89, d, 0, v3Mat(C3.stand), id); if (has) v3Box(g, w + 0.6, 1.2, d + 0.6, 89, v3Mat(C3.has), id); break;
+      case 'table': { const tm = v3Mat(C3.table); v3Box(g, w, 4, d, 66, tm, id); const lx = w / 2 - 6, lz = d / 2 - 6; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => v3Box(g, 4, 66, 4, 0, tm, id, a * lx, b * lz)); if (has) v3Box(g, w - 4, 0.8, d - 4, 70, v3Mat(C3.has), id); break; }
+      case 'floor': { const m = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, 1.2, 40), v3Mat(has ? C3.has : C3.floor)); m.scale.z = d / w; m.position.y = 0.6; m.userData.id = id; V3.pick.push(m); g.add(m); break; }
+      case 'hang': v3Box(g, w, 60, Math.max(d, 2), 110, v3Mat(has ? C3.has : C3.hang), id); break;
+      case 'custom': v3Box(g, w, 120, d, 0, v3Mat(C3.custom, { transparent: true, opacity: 0.9 }), id); if (has) v3Box(g, w + 0.6, 1.2, d + 0.6, 120, v3Mat(C3.has), id); break;
+      case 'wall': v3Box(g, w, 200, d, 0, v3Mat(C3.wall), id); break;
+      case 'cloth': v3Box(g, w + 2, 201, d + 6, 0, v3Mat(C3.cloth, { roughness: 1 }), id); break;   // 입간판 위에 씌워요
+      case 'rail': { const rm = v3Mat(C3.rail, { metalness: 0.3, roughness: 0.5 }); const long = w >= d, L = long ? w : d; v3Box(g, long ? w : 4, 4, long ? 4 : d, 201, rm, id);
+        const n = Math.max(2, Math.round(L / 35)), hm = v3Mat('#3a3a36', { emissive: '#ffcc55', emissiveIntensity: 0.25 });
+        for (let i = 0; i < n; i++){ const t = -L / 2 + L * (i + 0.5) / n; v3Box(g, 6, 10, 6, 191, hm, id, long ? t : 0, long ? 0 : t); } break; }
+      case 'light': { const b = new T.Mesh(new T.SphereGeometry(7, 20, 14), v3Mat('#ffc21a', { emissive: '#ffc21a', emissiveIntensity: 0.9 })); b.position.y = 192; g.add(b);
+        const hit = new T.Mesh(new T.SphereGeometry(22, 10, 8), new T.MeshBasicMaterial({ visible: false })); hit.position.y = 192; hit.userData.id = id; V3.pick.push(hit); g.add(hit);
+        const c = new T.Mesh(new T.CylinderGeometry(4, w / 2, 186, 32, 1, true), new T.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.13, depthWrite: false, side: T.DoubleSide })); c.scale.z = d / w; c.position.y = 93; g.add(c); break; }
+      case 'tv': v3Box(g, w, 70, Math.max(d, 4), 100, v3Mat(C3.tv, { roughness: 0.4 }), id); break;
+      case 'door': case 'exit': v3Box(g, w, 1, d, 0, v3Mat(C3[it.k]), id); break;
+      case 'zone': v3Box(g, w, 0.4, d, 0, v3Mat(C3.zone, { transparent: true, opacity: 0.55 })); break;
+    }
+    V3.world.add(g); V3.groups[id] = g;
+  });
+  v3Mark(); v3Panel(); v3Draw();
+}
+function v3Mark(){
+  const T = V3.T; if (V3.hl){ V3.world.remove(V3.hl); V3.hl.geometry.dispose(); V3.hl.material.dispose(); V3.hl = null; }
+  const g = S.sel && V3.groups[S.sel]; if (!g) return;
+  V3.hl = new T.BoxHelper(g, 0x2f8a5a); V3.world.add(V3.hl);
+}
+function v3Panel(){
+  const el = V3.ov && V3.ov.querySelector('#v3sel'); if (!el) return;
+  const it = S.sel && itemById(S.D, S.sel); if (!it){ el.hidden = true; el.innerHTML = ''; return; }
+  const canRot = it.k !== 'stand' && it.k !== 'light', canTilt = !['door', 'exit', 'hang', 'light'].includes(it.k), st = stackOf(it);
+  el.innerHTML = `<div class="v3-s1">${tico(it.k, 16)}<b>${esc(K[it.k].name)}${it.lab ? ' · ' + esc(it.lab) : ''}</b><span>${Math.round(it.w)} × ${Math.round(it.h)} cm${H3TXT[it.k] ? ' · ' + H3TXT[it.k] : ''}</span></div>
+    <div class="v3-b">${canRot ? '<button data-v3="rot" title="R 키">↻ 돌리기</button>' : ''}${canTilt ? '<button data-v3="tilt" title="Shift + R">⟳ 기울이기</button>' : ''}<button data-v3="dup">복사</button><button data-v3="del" class="red">지우기</button></div>
+    ${st.length > 1 ? `<div class="v3-st"><span>겹친 것 · 위에서부터</span>${st.map((o, i) => `<button data-v3s="${o.id}" aria-pressed="${o.id === it.id}">${tico(o.k, 14)}${esc(K[o.k].name)}<i>${i === 0 ? '맨 위' : i === st.length - 1 ? '맨 아래' : '가운데'}</i></button>`).join('')}</div>` : ''}`;
+  el.hidden = false;
+}
+function v3Select(id){ S.sel = id || null; v3Mark(); v3Panel(); v3Draw(); }
+function v3Changed(){ markDirty(); v3Build(); }
+function v3Act(k){
+  const it = S.sel && itemById(S.D, S.sel); if (!it) return;
+  if (k === 'rot'){ if (it.k === 'stand' || it.k === 'light') return; snap(); const cx = it.x + it.w / 2, cy = it.y + it.h / 2; [it.w, it.h] = [it.h, it.w]; it.x = snap10(cx - it.w / 2); it.y = snap10(cy - it.h / 2); return v3Changed(); }
+  if (k === 'tilt'){ if (['door', 'exit', 'hang', 'light'].includes(it.k)) return; snap();
+    if (it.r && it.r !== 45) delete it.r;
+    else if (it.r){ const cx0 = it.x + it.w / 2, cy0 = it.y + it.h / 2; delete it.r; [it.w, it.h] = [it.h, it.w]; it.x = cx0 - it.w / 2; it.y = cy0 - it.h / 2; } else it.r = 45;
+    return v3Changed(); }
+  if (k === 'dup'){ snap(); const c = Object.assign(clone(it), { id: uid(), x: it.x + 20, y: it.y + 20 }); if (c.ws) c.ws = []; S.D.map.items.push(c); S.sel = c.id; v3Changed(); limitWarn(c.k); return; }
+  if (k === 'del'){ snap(); S.D.map.items = S.D.map.items.filter(x => x.id !== it.id); S.sel = null; normalize(S.D, S.works); v3Changed(); toast('지웠어요 · ↶로 되돌릴 수 있어요'); return; }
+}
+function v3Click(e){
+  e.stopPropagation();
+  const s = e.target.closest('[data-v3s]'); if (s) return v3Select(s.dataset.v3s);
+  const b = e.target.closest('[data-v3]'); if (!b) return; const k = b.dataset.v3;
+  if (k === 'close') return close3D();
+  if (k === 'iso' || k === 'top' || k === 'eye') return v3View(k);
+  if (k === 'undo'){ undo(); if (S.v3 && V3.T) v3Build(); return; }
+  v3Act(k);
+}
+function v3Key(e){
+  if (!S.v3) return;
+  const k = e.key; let done = true;
+  if (k === 'Escape'){ if (S.sel) v3Select(null); else close3D(); }
+  else if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ'){ undo(); if (S.v3 && V3.T) v3Build(); }
+  else if (e.metaKey || e.ctrlKey || e.altKey) done = false;
+  else if (k === 'Delete' || k === 'Backspace') v3Act('del');
+  else if (e.code === 'KeyR') v3Act(e.shiftKey ? 'tilt' : 'rot');
+  else if (k.startsWith('Arrow') && S.sel){ const it = itemById(S.D, S.sel); if (it){ snap(); it.x += k === 'ArrowLeft' ? -10 : k === 'ArrowRight' ? 10 : 0; it.y += k === 'ArrowUp' ? -10 : k === 'ArrowDown' ? 10 : 0; v3Changed(); } }
+  else done = false;
+  if (done){ e.preventDefault(); e.stopPropagation(); }
+}
+function v3Ndc(e){ const r = V3.rd.domElement.getBoundingClientRect(); return new V3.T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
+function v3Hits(e){ V3.ray.setFromCamera(v3Ndc(e), V3.cam); const out = []; V3.ray.intersectObjects(V3.pick, false).forEach(h => { const id = h.object.userData.id; if (id && !out.includes(id)) out.push(id); }); return out; }
+function v3Ground(e){ V3.ray.setFromCamera(v3Ndc(e), V3.cam); const p = new V3.T.Vector3(); return V3.ray.ray.intersectPlane(V3.gp, p) ? p : null; }
+function v3Down(e){
+  if (!V3.rd) return; try { V3.rd.domElement.setPointerCapture(e.pointerId); } catch(_){}
+  const ids = e.button === 0 && !e.shiftKey ? v3Hits(e) : [];
+  V3.pd = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, pan: e.button === 2 || e.shiftKey, ids, cand: ids.includes(S.sel) ? S.sel : ids[0], moved: false, drag: null };
+}
+function v3Move(e){
+  const p = V3.pd; if (!p) return;
+  if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) return;
+  const dx = e.clientX - p.lx, dy = e.clientY - p.ly; p.lx = e.clientX; p.ly = e.clientY;
+  if (!p.moved){ p.moved = true;
+    if (p.cand){ const it = itemById(S.D, p.cand), g0 = v3Ground(e); if (it && g0){ if (S.sel !== it.id) v3Select(it.id); snap(); p.drag = { it, ox: it.x + it.w / 2 - g0.x, oz: it.y + it.h / 2 - g0.z }; V3.rd.domElement.style.cursor = 'grabbing'; } } }
+  if (p.drag){ const g = v3Ground(e); if (!g) return; const it = p.drag.it; it.x = snap10(g.x + p.drag.ox - it.w / 2); it.y = snap10(g.z + p.drag.oz - it.h / 2);
+    const grp = V3.groups[it.id]; if (grp){ grp.position.x = it.x + it.w / 2; grp.position.z = it.y + it.h / 2; } if (V3.hl) V3.hl.update(); return v3Draw(); }
+  const o = V3.orb;
+  if (p.pan){ const k = o.r * 0.0016; o.tx += (-Math.cos(o.th) * dx - Math.sin(o.th) * dy) * k; o.tz += (Math.sin(o.th) * dx - Math.cos(o.th) * dy) * k; }
+  else { o.th -= dx * 0.006; o.ph = Math.max(0.02, Math.min(1.52, o.ph - dy * 0.006)); }
+  v3Press(''); v3Cam();
+}
+function v3Up(){
+  const p = V3.pd; V3.pd = null; if (!p || !V3.rd) return; V3.rd.domElement.style.cursor = '';
+  if (p.drag){ markDirty(); v3Build(); return; }
+  if (p.moved) return;
+  if (!p.ids.length) return v3Select(null);
+  const i = p.ids.indexOf(S.sel); v3Select(i >= 0 ? p.ids[(i + 1) % p.ids.length] : p.ids[0]);   // 같은 곳을 한 번 더 누르면 아래 것
+}
 
 const CSS = `*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :host{display:block;margin:0;background:var(--bg);color:var(--ink);font-family:"Gothic A1","IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14px;line-height:1.55;word-break:keep-all;min-height:100vh;position:relative;text-align:left;color-scheme:var(--scheme)}
@@ -1777,6 +1960,18 @@ svg .hold.drop{stroke:var(--plhi)!important;stroke-width:8!important;fill:color-
 @media (min-width:900px){ .pl-sh{bottom:auto;top:50%;transform:translateY(-50%);border-radius:24px;animation:plf .15s;padding-top:16px} .pl-grip{display:none} }
 @media (max-width:860px){ .pl{grid-template-columns:minmax(0,1fr);grid-template-areas:'map' 'side' 'placed';gap:12px;padding:0;background:none;box-shadow:none} .pl-l{position:sticky;top:56px;z-index:5;background:var(--bg);padding-bottom:6px} .pl-r{position:static;max-height:none;overflow:visible} .pl-gs{display:flex;flex-direction:column} }@container (max-width:860px){ .pl{grid-template-columns:minmax(0,1fr);grid-template-areas:'map' 'side' 'placed';gap:12px;padding:0;background:none;box-shadow:none} .pl-l{position:sticky;top:56px;z-index:5;background:var(--bg);padding-bottom:6px} .pl-r{position:static;max-height:none;overflow:visible} .pl-gs{display:flex;flex-direction:column} }
 .stk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.stk button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}.stk button i{font-style:normal;font-size:11px;color:var(--muted)}.stk button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--bg))}
+.v3open{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--accent);color:var(--accent);background:var(--bg);border-radius:9px;padding:7px 12px;cursor:pointer}
+.v3{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex;flex-direction:column}
+.v3-top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card);flex-wrap:wrap}.v3-top b{font-size:15px}.v3-h{font-size:12px;color:var(--muted)}.v3-top .sp{flex:1}
+.v3 button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:7px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.v3 button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}.v3-vw{display:inline-flex;gap:4px}
+.v3 .v3-x{background:var(--ink);color:var(--bg);border-color:var(--ink)}.v3 button.red{color:#b3402f}
+.v3-cv{flex:1;position:relative;min-height:0;overflow:hidden}.v3-cv canvas{display:block;width:100%;height:100%;cursor:grab}
+.v3-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);margin:0}
+.v3-sel{position:absolute;left:16px;bottom:44px;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(20,30,25,.18);padding:12px 14px;display:flex;flex-direction:column;gap:9px;max-width:440px}.v3-sel[hidden]{display:none}
+.v3-s1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.v3-s1 span{font-size:12px;color:var(--muted)}.v3-b{display:flex;gap:6px;flex-wrap:wrap}
+.v3-st{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.v3-st>span{font-size:12px;color:var(--muted);width:100%}.v3-st i{font-style:normal;font-size:11px;opacity:.7}
+.v3-tip{position:absolute;left:0;right:0;bottom:0;margin:0;padding:10px 16px;font-size:12px;color:var(--muted);text-align:center;pointer-events:none}
 .nudge>div{display:flex;gap:4px}
 .nudge button{flex:1;min-height:42px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer}
 .sws{display:inline-flex;gap:3px;vertical-align:-2px}.swc{width:14px;height:14px;border-radius:50%;border:1px solid var(--line);display:inline-block}

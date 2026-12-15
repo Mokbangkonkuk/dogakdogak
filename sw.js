@@ -4,7 +4,7 @@
    - 학습회 데이터(앱스 스크립트 서버)는 절대 저장하지 않아요.
    - 49판: 관람 안내 페이지(tour/)는 앱 화면으로 저장하지 않고 따로 저장해요.
    - 60판: 리뉴얼 화면으로 바뀌어서 저장본 이름을 새로 바꿨어요. */
-const VERSION = 'dogak-v50';
+const VERSION = 'dogak-v51';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo.png', 'favicon.png'];
 
 self.addEventListener('install', e => {
@@ -18,7 +18,7 @@ self.addEventListener('activate', e => {
 });
 
 const NEVER = /(^|\.)script\.google(usercontent)?\.com$|(^|\.)googleusercontent\.com$/;
-const STATIC_HOSTS = /^(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)$/;
+const STATIC_HOSTS = /^(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com)$/;   // 63k판: 입체 보기 라이브러리도
 
 self.addEventListener('fetch', e => {
   const req = e.request;
