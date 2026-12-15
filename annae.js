@@ -55,7 +55,7 @@ const K = {
   hang:  { name: '벽 걸이 자리', w: 200, h: 10, holds: true, hint: '벽에 거는 작품 · 여러 점' },
   floor: { name: '바닥 자리', w: 80, h: 80, holds: true, one: true, hint: '바닥에 놓는 작품 · 한 점' },
   wall:  { name: '입간판', w: 91, h: 8, fixed: true, hint: '가로 91 cm · 우리만 봐요' },
-  cloth: { name: '천', w: 180, h: 6, hint: '안내서엔 벽으로 보여요 · 길이 직접' },   // 62l판
+  cloth: { name: '천', w: 180, h: 6, hint: '지난번에 쓴 길이로 놓여요 · 길이 직접' },   // 62l판
   light: { name: '조명', w: 60, h: 60, hint: '비추는 곳 · 28개 한정 · 우리만 봐요' },   // 63g판: 안내 화면 · 리플렛엔 안 보여요
   rail:  { name: '전구 레일', w: 105, h: 6, fixed: true, hint: '길이 105 cm · 24개 한정 · 우리만 봐요' },   // 63h판: 안내 화면 · 리플렛엔 안 보여요
   custom: { name: '직접 넣기', w: 120, h: 80, holds: true, hint: '거울 · 포토존처럼 이름을 직접 · 작품도 올려요' },   // 62m판
@@ -69,6 +69,29 @@ const HOLDS = k => !!(K[k] && K[k].holds);
 /* 63h판: 한정 수량 — 넘으면 막지 않고 알려만 줘요 */
 const LIMIT = { rail: 24, light: 28 };
 const limTxt = (k, n) => LIMIT[k] ? (n > LIMIT[k] ? `${K[k].name} ${n}개 · ${LIMIT[k]}개뿐이에요` : `${K[k].name} ${n} / ${LIMIT[k]}`) : `${K[k].name} ${n}`;
+/* 63i판: 천은 마지막에 쓴 길이로 놓여요 (레일처럼 길이가 정해진 채로) */
+const CLOTH_LS = 'dg_cloth_len';
+function clothLen(){
+  if (S.clothLen) return S.clothLen;
+  try { const v = +localStorage.getItem(CLOTH_LS); if (v >= 20 && v <= 5000) return v; } catch(_){}
+  const cs = ((S.D && S.D.map && S.D.map.items) || []).filter(it => it.k === 'cloth'); const l = cs.length && Math.max(cs[cs.length - 1].w, cs[cs.length - 1].h);
+  return l || K.cloth.w;
+}
+function setClothLen(it){ if (!it || it.k !== 'cloth') return; const v = Math.round(Math.max(it.w, it.h)); if (v < 20) return; S.clothLen = v; try { localStorage.setItem(CLOTH_LS, String(v)); } catch(_){} }
+const dimOf = k => k === 'cloth' ? { w: clothLen(), h: K.cloth.h } : { w: K[k].w, h: K[k].h };
+/* 63i판: 겹친 것 — 입간판 위에 천을 씌우는 식으로 위 · 아래 순서를 보며 고르기 */
+const RANK = { wall: 1, rail: 2, cloth: 3, tv: 4, stand: 5, table: 5, hang: 5, floor: 5, custom: 5, light: 7 };
+function bbox(it){
+  if (!it.r) return { x0: it.x, y0: it.y, x1: it.x + it.w, y1: it.y + it.h };
+  const a = it.r * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), cx = it.x + it.w / 2, cy = it.y + it.h / 2, hw = (it.w * c + it.h * sn) / 2, hh = (it.w * sn + it.h * c) / 2;
+  return { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh };
+}
+function stackOf(it){
+  if (!it || !RANK[it.k]) return [];
+  const g = 6, b = bbox(it), items = S.D.map.items;
+  return items.filter(o => o === it || (RANK[o.k] && (() => { const q = bbox(o); return q.x0 < b.x1 + g && q.x1 > b.x0 - g && q.y0 < b.y1 + g && q.y1 > b.y0 - g; })()))
+    .sort((a, c) => (RANK[c.k] - RANK[a.k]) || (items.indexOf(c) - items.indexOf(a)));
+}
 function limitWarn(k){ if (!LIMIT[k]) return; const n = S.D.map.items.filter(it => it.k === k).length; if (n > LIMIT[k]) toast(`${K[k].name}은 ${LIMIT[k]}개뿐이에요 · 지금 ${n}개`); }
 
 /* 출품 기획서 → 관람객에게 보일 작품 (Annae.gs의 gaWorks_와 같은 규칙. 학번은 넣지 않아요) */
@@ -628,7 +651,7 @@ function tabMap(){
 function drawTools(){
   root.querySelectorAll('[data-place]').forEach(b => { const on = S.place === b.dataset.place; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const pb = $('#placebar'); if (pb){ pb.hidden = !S.place;
-    if (S.place) pb.innerHTML = `${tico(S.place, 18)}<span><b>${K[S.place].name}</b> · 놓을 곳을 눌러요</span>${K[S.place].w !== K[S.place].h ? `<button data-a="place-rot" class="pb-rot" title="R 키">↻ ${S.placeRot ? '세로' : '가로'}</button>` : ''}<button data-a="place-stop">그만 놓기</button>`; }
+    if (S.place) pb.innerHTML = `${tico(S.place, 18)}<span><b>${K[S.place].name}</b> · 놓을 곳을 눌러요</span>${dimOf(S.place).w !== dimOf(S.place).h ? `<button data-a="place-rot" class="pb-rot" title="R 키">↻ ${S.placeRot ? '세로' : '가로'}</button>` : ''}<button data-a="place-stop">그만 놓기</button>`; }
   const g = $('#mapguide'); if (g){ const none = !S.D.map.items.some(it => HOLDS(it.k)); g.hidden = !(none && !S.place && !S.pick);
     if (!g.hidden) g.innerHTML = `<b>이렇게 시작해요</b><span><i>1</i>왼쪽 위 <b>[전시대]</b>를 골라요</span><span><i>2</i>지도에서 <b>놓을 곳을 눌러요</b></span><span><i>3</i>놓은 걸 누르면 돌리기 · 복사 · 지우기</span>`; }
 }
@@ -669,16 +692,14 @@ function drawTb(){
   tb.style.left = Math.max(6, Math.min(W - tw - 6, (x0 + x1) / 2 - tw / 2)) + 'px'; tb.style.top = Math.max(6, top) + 'px';
 }
 function svgPt(e){ const svg = $('#map'), m = svg && svg.getScreenCTM(); if (!m) return null; const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(m.inverse()); return { x: q.x, y: q.y }; }
-const placeDim = k => { const d = K[k]; return S.placeRot ? { w: d.h, h: d.w } : { w: d.w, h: d.h }; };
+const placeDim = k => { const d = dimOf(k); return S.placeRot ? { w: d.h, h: d.w } : { w: d.w, h: d.h }; };
 function placeRotate(){ if (!S.place) return; S.placeRot = !S.placeRot; drawTools(); const g = $('#map') && $('#map').querySelector('#ghost'); if (g && S.lastPt) ghostMove(S.lastPt); }
 function placeAt(pt){
   const k = S.place; if (!k || !pt) return;
   const M = S.D.map; if (pt.x < -20 || pt.y < -20 || pt.x > M.W + 20 || pt.y > M.H + 20) return;
   const it = addItem(k, pt, true);
   if (S.placeRot && it.w !== it.h){ [it.w, it.h] = [it.h, it.w]; it.x = snap10(Math.max(0, Math.min(M.W - it.w, pt.x - it.w / 2))); it.y = snap10(Math.max(0, Math.min(M.H - it.h, pt.y - it.h / 2))); markDirty(); }
-  if (MAIN_T.includes(k)){ S.sel = null; drawMap(); drawSel(); }
-  else { S.place = null; S.sel = it.id; drawMap(); drawSel();
-    if (k === 'custom') setTimeout(() => { const l = $('#sel-lab'); if (l){ l.scrollIntoView({ block: 'center', behavior: 'smooth' }); l.focus(); } toast('이름을 적어 주세요 · 예: 거울 · 포토존'); }, 60); }
+  S.sel = null; drawMap(); drawSel();   // 63i판: 방 꾸미기도 [그만 놓기] · Esc 전까지 계속 놓여요
 }
 function ghostMove(e){
   const svg = $('#map'); if (!S.place || !svg) return; const pt = svgPt(e); if (!pt) return;
@@ -706,7 +727,7 @@ function drawMap(fit){
   const h = $('#maphint'), c = {}; S.D.map.items.forEach(it => { c[it.k] = (c[it.k] || 0) + 1; });
   const cnt = ['stand', 'table', 'hang', 'wall', 'cloth', 'light', 'rail'].filter(k => c[k]).map(k => limTxt(k, c[k])).join(' · ');
   if (h) h.textContent = S.pick ? `보는 순서대로 전시대를 눌러 주세요 (${S.pick.length} / ${S.D.order.length})`
-    : S.place ? (MAIN_T.includes(S.place) ? '계속 누르면 계속 놓여요 · R 키로 가로 · 세로 돌리기 · Esc로 끝' : '한 번 누르면 놓여요 · R 키로 가로 · 세로 돌리기')
+    : S.place ? '계속 누르면 계속 놓여요 · R 키로 가로 · 세로 돌리기 · Esc로 끝'
     : ms.length > 1 ? `${ms.length}개 골랐어요 · 끌면 같이 옮겨져요 · Option(Alt) 누른 채 끌면 복사 · 화살표 키로 조금씩`
     : sit ? '누른 채로 끌면 옮겨져요 · Option(Alt) 누른 채 끌면 복사' + (rsz ? ' · 모서리 □를 끌면 크기가 바뀌어요' : '') + (sit.k !== 'stand' ? ' · R 키로 돌리기 · Shift+R 비스듬히' : '') + ' · 빈 곳을 누르면 선택이 풀려요'
     : (cnt || '아직 아무것도 없어요') + ' · 빈 곳을 끌면 여러 개 골라요 · 숫자는 관람 순서예요';
@@ -718,7 +739,7 @@ function visibleCenter(){
 }
 const snap10 = v => Math.round(v / 10) * 10;
 function addItem(k, at, exact){
-  const M = S.D.map, c = at || visibleCenter(), d = K[k];
+  const M = S.D.map, c = at || visibleCenter(), d = dimOf(k);
   let x = snap10(Math.max(0, Math.min(M.W - d.w, c.x - d.w / 2))), y = snap10(Math.max(0, Math.min(M.H - d.h, c.y - d.h / 2)));
   if (!exact) while (M.items.some(it => it.x === x && it.y === y)){ x += 20; y += 20; }
   const it = { id: uid(), k, x, y, w: d.w, h: d.h, lab: '' }; if (HOLDS(k)) it.ws = [];
@@ -758,6 +779,7 @@ function drawSel(){
       ${it.k !== 'wall' && it.k !== 'cloth' && it.k !== 'rail' ? `<div style="flex:1;min-width:160px"><label class="f">${esc(K[it.k].name)}${n ? ` · ${n}번` : ''} · ${it.k === 'text' ? '보일 글씨' : '이름 (선택)'}</label><input class="inp" id="sel-lab" data-it="lab" maxlength="40" value="${esc(it.lab)}" placeholder="${esc(ph)}"></div>` : `<b style="flex:1">${esc(K[it.k].name)}</b>`}
       <div class="nudge"><span class="f">조금씩 옮기기</span><div><button data-nx="-1" aria-label="왼쪽">←</button><button data-ny="-1" aria-label="위">↑</button><button data-ny="1" aria-label="아래">↓</button><button data-nx="1" aria-label="오른쪽">→</button></div></div>
     </div>
+    ${(() => { const st = stackOf(it); return st.length > 1 ? `<div><label class="f">겹친 것 <span class="muted">· 위에서부터 · 누르면 그것만 골라요</span></label><div class="stk">${st.map((o, i) => `<button data-stk="${o.id}" aria-pressed="${o.id === it.id}">${tico(o.k, 15)}<b>${esc(K[o.k].name)}</b><i>${i === 0 ? '맨 위' : i === st.length - 1 ? '맨 아래' : '가운데'}</i></button>`).join('')}</div></div>` : ''; })()}
     ${holds ? `<div><label class="f">올린 작품 <span class="muted">(${(it.ws || []).length}점 · 고르면 관람 순서에 들어가요)</span></label>${worksPicker(it)}</div>` : ''}
   </div>`;
 }
@@ -835,6 +857,7 @@ function onMove(e){
   if (drag.rs){
     if (it.k === 'hang' || it.k === 'door' || it.k === 'exit' || it.k === 'tv'){ if (it.w >= it.h) it.w = Math.max(30, snap10(drag.ow + dx)); else it.h = Math.max(30, snap10(drag.oh + dy)); }
     else { it.w = Math.max(20, snap10(drag.ow + dx)); it.h = Math.max(20, snap10(drag.oh + dy)); }
+    setClothLen(it);
     if (!drag.raf) drag.raf = requestAnimationFrame(() => { if (drag) drag.raf = 0; drawMap(); }); e.preventDefault(); return; }
   it.x = Math.max(-it.w / 2, Math.min(M.W - it.w / 2, snap10(drag.ox + dx))); it.y = Math.max(-it.h / 2, Math.min(M.H - it.h / 2, snap10(drag.oy + dy)));
   if (!drag.raf) drag.raf = requestAnimationFrame(() => { if (drag) drag.raf = 0; drawMap(); });
@@ -1454,6 +1477,7 @@ function wire(){
     const z = t.closest('[data-z]'); if (z){ const box = $('#mapbox'), v = +z.dataset.z, old = S.zoom, cxr = (box.scrollLeft + box.clientWidth / 2) / (box.scrollWidth || 1), cyr = (box.scrollTop + box.clientHeight / 2) / (box.scrollHeight || 1);
       S.zoom = v === 0 ? 1 : Math.max(1, Math.min(6, +(old * (v > 0 ? 1.5 : 1 / 1.5)).toFixed(2))); drawMap();
       box.scrollLeft = cxr * box.scrollWidth - box.clientWidth / 2; box.scrollTop = cyr * box.scrollHeight - box.clientHeight / 2; return; }
+    const sk = t.closest('[data-stk]'); if (sk){ S.msel = []; S.sel = sk.dataset.stk; drawMap(); drawSel(); drawOrder(); return; }
     const nb = t.closest('[data-nx],[data-ny]'); if (nb){ const it = itemById(S.D, S.sel); if (!it) return; snap(); it.x += 10 * (+nb.dataset.nx || 0); it.y += 10 * (+nb.dataset.ny || 0); markDirty(); drawMap(); return; }
     const mv = t.closest('[data-mv]'); if (mv){ const o = S.D.order, i = o.indexOf(mv.dataset.id), j = i + +mv.dataset.mv; if (i < 0 || j < 0 || j >= o.length) return; snap(); [o[i], o[j]] = [o[j], o[i]]; markDirty(); drawMap(); drawOrder(); return; }
     const sl = t.closest('[data-selid]'); if (sl){ S.sel = sl.dataset.selid; drawMap(); drawSel(); drawOrder(); $('#mapbox').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
@@ -1475,7 +1499,7 @@ function wire(){
     if (t.dataset.day !== undefined && t.dataset.k){ const x = S.D.inv.days[+t.dataset.day]; if (!x) return; x[t.dataset.k] = t.value; markDirty(); return; }
     if (t.dataset.ev){ S.D.inv.ev = S.D.inv.ev || { d: '', o: '', c: '', t: '발표회' }; S.D.inv.ev[t.dataset.ev] = t.value; markDirty(); return; }
     if (t.dataset.it){ const it = itemById(S.D, S.sel); if (!it) return; if (!S.typingSnap){ snap(); S.typingSnap = true; }
-      if (t.dataset.it === 'lab') it.lab = t.value.slice(0, 40); else { const v = Math.round(+t.value); if (v >= 5 && v <= 10000) it[t.dataset.it] = v; else return; }
+      if (t.dataset.it === 'lab') it.lab = t.value.slice(0, 40); else { const v = Math.round(+t.value); if (v >= 5 && v <= 10000){ it[t.dataset.it] = v; setClothLen(it); } else return; }
       markDirty(); drawMap(); if (t.dataset.it === 'lab') drawOrder(); return; }
     if (t.dataset.m){ S.mset[t.dataset.m] = +t.value; return; }
   });
@@ -1747,6 +1771,7 @@ svg .hold.drop{stroke:var(--plhi)!important;stroke-width:8!important;fill:color-
 .main.wide .sbar{max-width:440px}
 @media (min-width:900px){ .pl-sh{bottom:auto;top:50%;transform:translateY(-50%);border-radius:24px;animation:plf .15s;padding-top:16px} .pl-grip{display:none} }
 @media (max-width:860px){ .pl{grid-template-columns:minmax(0,1fr);grid-template-areas:'map' 'side' 'placed';gap:12px;padding:0;background:none;box-shadow:none} .pl-l{position:sticky;top:56px;z-index:5;background:var(--bg);padding-bottom:6px} .pl-r{position:static;max-height:none;overflow:visible} .pl-gs{display:flex;flex-direction:column} }@container (max-width:860px){ .pl{grid-template-columns:minmax(0,1fr);grid-template-areas:'map' 'side' 'placed';gap:12px;padding:0;background:none;box-shadow:none} .pl-l{position:sticky;top:56px;z-index:5;background:var(--bg);padding-bottom:6px} .pl-r{position:static;max-height:none;overflow:visible} .pl-gs{display:flex;flex-direction:column} }
+.stk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.stk button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}.stk button i{font-style:normal;font-size:11px;color:var(--muted)}.stk button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--bg))}
 .nudge>div{display:flex;gap:4px}
 .nudge button{flex:1;min-height:42px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer}
 .sws{display:inline-flex;gap:3px;vertical-align:-2px}.swc{width:14px;height:14px;border-radius:50%;border:1px solid var(--line);display:inline-block}
