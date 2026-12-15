@@ -1613,6 +1613,18 @@ function v3Pack(objs, W, D){
   rows.forEach(r => { let x = -r.w / 2; r.items.forEach(o => { out.push({ o, x: x + o.w / 2, z: z + r.d / 2 }); x += o.w + gap; }); z += r.d + gap; });
   return { out, over: rows.some(r => r.w > W + 0.5) || totD > D + 0.5 };
 }
+/* 63p판: 벽 걸이는 입간판 · 천 겉면(방 가운데 쪽)에 붙여요 — 예전엔 천 안에 묻혀 안 보였어요 */
+function v3HangFace(it){
+  const long = it.w >= it.h, b = bbox(it), M = S.D.map, hc = long ? it.y + it.h / 2 : it.x + it.w / 2, rc = long ? M.H / 2 : M.W / 2;
+  const ws = M.items.filter(o => (o.k === 'wall' || o.k === 'cloth') && (q => q.x0 < b.x1 + 4 && q.x1 > b.x0 - 4 && q.y0 < b.y1 + 4 && q.y1 > b.y0 - 4)(bbox(o)));
+  // 평면도에서 벽 걸이를 벽 한쪽으로 조금 비켜 그리면 그쪽 면에 · 딱 가운데면 방 가운데 쪽 면에
+  const oc0 = ws.length ? ws.reduce((a, o) => { const q = bbox(o); return a + (long ? (q.y0 + q.y1) / 2 : (q.x0 + q.x1) / 2); }, 0) / ws.length : hc;
+  const sg = Math.abs(hc - oc0) >= 2 ? (hc > oc0 ? 1 : -1) : (rc >= hc ? 1 : -1);
+  let off = null;
+  ws.forEach(o => { const q = bbox(o);
+    const th = (Math.min(o.w, o.h) + (o.k === 'cloth' ? 6 : 0)) / 2, oc = long ? (q.y0 + q.y1) / 2 : (q.x0 + q.x1) / 2, f = (oc - hc) + sg * th; if (off == null || f * sg > off * sg) off = f; });
+  return { long, sg, off: off == null ? 0 : off, on: off != null };
+}
 function v3PutObjs(g, it){
   const objs = v3Objs(it); if (!objs.length || BASE3[it.k] == null) return;
   const base = base3(it);
@@ -1624,9 +1636,10 @@ function v3PutObjs(g, it){
       v3Box(g, o.w, o.h, o.d, 0, v3Mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, Math.cos(a) * rr, Math.sin(a) * rr); });
     return;
   }
-  if (it.k === 'hang'){   // 벽에 걸어요: 긴 쪽으로 한 줄, 높이는 위로
-    const long = it.w >= it.h, L = long ? it.w : it.h; let x = -objs.reduce((a, o) => a + o.w, 0) / 2 - (objs.length - 1) * 1.5;
-    objs.forEach(o => { const m = v3Box(g, long ? o.w : o.d, o.h, long ? o.d : o.w, base, v3Mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, long ? x + o.w / 2 : 0, long ? 0 : x + o.w / 2); x += o.w + 3; });
+  if (it.k === 'hang'){   // 벽에 걸어요: 긴 쪽으로 한 줄, 높이는 위로 · 63p판: 벽(천) 겉면에
+    const f = v3HangFace(it), L = f.long ? it.w : it.h; let x = -objs.reduce((a, o) => a + o.w, 0) / 2 - (objs.length - 1) * 1.5;
+    objs.forEach(o => { const n = f.on ? f.off + f.sg * (o.d / 2 + 1.2) : 0, a = x + o.w / 2;
+      v3Box(g, f.long ? o.w : o.d, o.h, f.long ? o.d : o.w, base, v3Mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, f.long ? a : n, f.long ? n : a); x += o.w + 3; });
     return;
   }
   const pw = it.k === 'cone' ? Math.max(it.tp || 0, 10) : it.w, pd = it.k === 'cone' ? pw : it.h;
@@ -1645,6 +1658,7 @@ async function open3D(){
     <p class="v3-tip" id="v3tip"></p>`;
   root.appendChild(ov); V3.edit = false; V3.works = true; V3.ov = ov; v3Tip();
   ov.addEventListener('click', v3Click);
+  ov.addEventListener('change', e => { const sel = e.target.closest('[data-v3add]'); if (!sel || !sel.value || !S.sel) return; const it = itemById(S.D, S.sel), before = it && K[it.k].one && (it.ws || []).length; plMove(sel.value, S.sel); toast(before ? '놓았어요 · 있던 작품은 자리에서 빠졌어요' : '놓았어요'); v3Build(); });
   V3.key = v3Key; window.addEventListener('keydown', V3.key, true);
   let T; try { T = await loadThree(); } catch(e){ const l = ov.querySelector('.v3-load'); if (l) l.textContent = '입체 화면을 불러오지 못했어요 · 인터넷 연결을 확인해 주세요'; return; }
   if (!S.v3) return;
@@ -1710,7 +1724,8 @@ function v3Build(){
       case 'stand': v3Box(g, w, 89, d, 0, v3Mat(C3.stand), id); if (has) v3Box(g, w + 0.6, 1.2, d + 0.6, 89, v3Mat(C3.has), id); break;
       case 'table': { const tm = v3Mat(C3.table); v3Box(g, w, 4, d, 66, tm, id); const lx = w / 2 - 6, lz = d / 2 - 6; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => v3Box(g, 4, 66, 4, 0, tm, id, a * lx, b * lz)); if (has) v3Box(g, w - 4, 0.8, d - 4, 70, v3Mat(C3.has), id); break; }
       case 'floor': { const m = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, 1.2, 40), v3Mat(has ? C3.has : C3.floor)); m.scale.z = d / w; m.position.y = 0.6; m.userData.id = id; V3.pick.push(m); g.add(m); break; }
-      case 'hang': v3Box(g, w, 60, Math.max(d, 2), 110, v3Mat(has ? C3.has : C3.hang), id); break;
+      case 'hang': { const f = v3HangFace(it), n = f.on ? f.off + f.sg * 0.6 : 0, mt = v3Mat(has ? C3.has : C3.hang);   // 63p판: 벽(천) 겉면에 얇은 띠
+        if (f.on) v3Box(g, f.long ? w : 1, 60, f.long ? 1 : d, 110, mt, id, f.long ? 0 : n, f.long ? n : 0); else v3Box(g, w, 60, Math.max(d, 2), 110, mt, id); break; }
       case 'cone': { const z = it.z || 180, R = w / 2, green = v3Mat('#2f6b45', { roughness: 0.95 }), sx = d / w;   // 63o판: 크리스마스 트리 = 줄기 + 잎 3단 + 별
         const tr = new T.Mesh(new T.CylinderGeometry(5, 6, Math.min(25, z * 0.15), 12), v3Mat('#6f4a2e')); tr.position.y = Math.min(25, z * 0.15) / 2; tr.userData.id = id; V3.pick.push(tr); g.add(tr);
         const b0 = Math.min(25, z * 0.15) * 0.6, span = z - b0;
@@ -1748,15 +1763,18 @@ function v3Panel(){
   el.innerHTML = `<div class="v3-s1">${tico(it.k, 16)}<b>${esc(K[it.k].name)}${it.lab ? ' · ' + esc(it.lab) : ''}</b><span>${it.k === 'cone' ? `지름 ${Math.round(it.w)} cm · 높이 ${it.z || 180} cm` : `${Math.round(it.w)} × ${Math.round(it.h)} cm${H3TXT[it.k] ? ' · ' + H3TXT[it.k] : ''}`}</span></div>
     <div class="v3-b">${canRot ? '<button data-v3="rot" title="R 키">↻ 돌리기</button>' : ''}${canTilt ? '<button data-v3="tilt" title="Shift + R">⟳ 기울이기</button>' : ''}<button data-v3="dup">복사</button><button data-v3="del" class="red">지우기</button></div>
     ${(() => { if (!HOLDS(it.k) || !(it.ws || []).length) return ''; const os = v3Objs(it), hi = Math.max(...os.map(o => o.h)), over = it.k !== 'hang' && it.k !== 'cone' && v3Pack(os, it.w, it.h).over, guess = os.some(o => o.guess);
-      return `<div class="v3-wk">${(it.ws || []).map(id => S.works.find(w => w.id === id)).filter(Boolean).map(w => `<span>${esc(w.t || '(제목 없음)')}</span>`).join('')}<i>오브제 ${os.length}개 · 제일 높은 것 ${r1(hi)} cm${it.k === 'cone' ? ' · 30 cm 안쪽은 트리에 걸고 큰 건 트리 아래' : ''}${it.k !== 'cone' && base3(it) >= 2 ? ` · 바닥에서 맨 위까지 ${r1(base3(it) + hi)} cm` : ''}</i>${over ? '<b>⚠ 자리보다 넓어요</b>' : ''}${guess ? '<i>흐린 것 = 크기 안 적힘 (10 cm로)</i>' : ''}</div>`; })()}
+      return `<div class="v3-wk">${V3.edit ? '' : (it.ws || []).map(id => S.works.find(w => w.id === id)).filter(Boolean).map(w => `<span>${esc(w.t || '(제목 없음)')}</span>`).join('')}<i>오브제 ${os.length}개 · 제일 높은 것 ${r1(hi)} cm${it.k === 'cone' ? ' · 30 cm 안쪽은 트리에 걸고 큰 건 트리 아래' : ''}${it.k !== 'cone' && base3(it) >= 2 ? ` · 바닥에서 맨 위까지 ${r1(base3(it) + hi)} cm` : ''}</i>${over ? '<b>⚠ 자리보다 넓어요</b>' : ''}${guess ? '<i>흐린 것 = 크기 안 적힘 (10 cm로)</i>' : ''}</div>`; })()}
+    ${V3.edit && HOLDS(it.k) ? (() => { const ws = (it.ws || []).map(id => S.works.find(w => w.id === id)).filter(Boolean);
+      const opts = S.works.filter(w => !(it.ws || []).includes(w.id)).map(w => { const at = whereIs(S.D, w.id); return [at ? 1 : 0, `<option value="${esc(w.id)}">${esc(w.t || '(제목 없음)')}${at ? ' · ' + esc(placeName(S.D, at)) + '에 있음' : ' · 자리 없음'}</option>`]; }).sort((a, b) => a[0] - b[0]).map(x => x[1]).join('');
+      return `<div class="v3-pl">${ws.map(w => `<div class="v3-pw"><b>${esc(w.t || '(제목 없음)')}</b><button data-v3m="${esc(w.id)}">옮기기</button><button data-v3x="${esc(w.id)}">빼기</button></div>`).join('')}${opts ? `<select data-v3add><option value="">+ 작품 ${plAct(it)}</option>${opts}</select>` : ''}</div>`; })() : ''}
     ${st.length > 1 ? `<div class="v3-st"><span>겹친 것 · 위에서부터</span>${st.map((o, i) => `<button data-v3s="${o.id}" aria-pressed="${o.id === it.id}">${tico(o.k, 14)}${esc(K[o.k].name)}<i>${i === 0 ? '맨 위' : i === st.length - 1 ? '맨 아래' : '가운데'}</i></button>`).join('')}</div>` : ''}`;
   el.hidden = false;
 }
 /* 63m판: [✎ 수정하기]를 안 누르면 둘러보기만 — 어디를 끌어도 돌려 보기 */
 const V3TIP = { view: '끌기 = 돌려 보기 · 오른쪽 끌기 = 밀어 보기 · 휠 = 확대 · 두 번 누르기 = 그곳으로 · 키보드 W A S D 움직이기 · Q E 돌리기', edit: '수정 중 · 끌어서 옮기기 · 빈 곳 끌기 = 돌려 보기 · 같은 곳 한 번 더 = 아래 것 · Esc = 수정 끝' };
-function v3Tip(){ const t = V3.ov && V3.ov.querySelector('#v3tip'); if (t) t.textContent = V3TIP[V3.edit ? 'edit' : 'view']; }
+function v3Tip(){ const t = V3.ov && V3.ov.querySelector('#v3tip'); if (t) t.textContent = V3.mv ? '작품을 옮길 자리(전시대 · 테이블 · 벽 걸이 · 바닥 자리 · 트리)를 눌러요 · Esc = 그만' : V3TIP[V3.edit ? 'edit' : 'view']; }
 function v3Edit(on){ V3.edit = !!on; const b = V3.ov.querySelector('[data-v3="edit"]'); if (b){ b.setAttribute('aria-pressed', V3.edit); b.textContent = V3.edit ? '✓ 수정 끝' : '✎ 수정하기'; }
-  const u = V3.ov.querySelector('[data-v3="undo"]'); if (u) u.hidden = !V3.edit; V3.ov.classList.toggle('editing', V3.edit); if (!V3.edit) S.sel = null; v3Tip(); if (V3.T){ v3Mark(); v3Panel(); v3Draw(); } }
+  const u = V3.ov.querySelector('[data-v3="undo"]'); if (u) u.hidden = !V3.edit; V3.ov.classList.toggle('editing', V3.edit); if (!V3.edit){ S.sel = null; V3.mv = null; } v3Tip(); if (V3.T){ v3Mark(); v3Panel(); v3Draw(); } }
 function v3Walk(dx, dz, dth, dr){ const o = V3.orb, k = o.r * 0.06; o.tx += (Math.cos(o.th) * dx + Math.sin(o.th) * dz) * k; o.tz += (-Math.sin(o.th) * dx + Math.cos(o.th) * dz) * k; o.th += dth; o.r = Math.max(80, Math.min(9000, o.r * (dr || 1))); v3Press(''); v3Cam(); }
 function v3Select(id){ S.sel = id || null; v3Mark(); v3Panel(); v3Draw(); }
 function v3Changed(){ markDirty(); v3Build(); }
@@ -1773,6 +1791,8 @@ function v3Act(k){
 function v3Click(e){
   e.stopPropagation();
   const s = e.target.closest('[data-v3s]'); if (s) return v3Select(s.dataset.v3s);
+  const mv = e.target.closest('[data-v3m]'); if (mv){ V3.mv = mv.dataset.v3m; const w = S.works.find(x => x.id === V3.mv); v3Tip(); toast(`'${(w && w.t) || '작품'}' 옮길 자리를 눌러요`); return; }
+  const rm = e.target.closest('[data-v3x]'); if (rm){ plMove(rm.dataset.v3x, null); toast('자리에서 뺐어요 · 작품 배치에서 다시 놓을 수 있어요'); return v3Build(); }
   const b = e.target.closest('[data-v3]'); if (!b) return; const k = b.dataset.v3;
   if (k === 'close') return close3D();
   if (k === 'edit') return v3Edit(!V3.edit);
@@ -1799,7 +1819,7 @@ function v3Key(e){
     else return;
     e.preventDefault(); e.stopPropagation(); return;
   }
-  if (k === 'Escape'){ if (S.sel) v3Select(null); else v3Edit(false); }
+  if (k === 'Escape'){ if (V3.mv){ V3.mv = null; v3Tip(); } else if (S.sel) v3Select(null); else v3Edit(false); }
   else if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ'){ undo(); if (S.v3 && V3.T) v3Build(); }
   else if (e.metaKey || e.ctrlKey || e.altKey) done = false;
   else if (k === 'Delete' || k === 'Backspace') v3Act('del');
@@ -1814,7 +1834,7 @@ function v3Ground(e){ V3.ray.setFromCamera(v3Ndc(e), V3.cam); const p = new V3.T
 function v3Down(e){
   if (!V3.rd) return; try { V3.rd.domElement.setPointerCapture(e.pointerId); } catch(_){}
   const ids = V3.edit && e.button === 0 && !e.shiftKey ? v3Hits(e) : [];
-  V3.pd = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, pan: e.button === 2 || e.shiftKey, ids, cand: ids.includes(S.sel) ? S.sel : ids[0], moved: false, drag: null };
+  V3.pd = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, pan: e.button === 2 || e.shiftKey, ids, cand: V3.mv ? null : ids.includes(S.sel) ? S.sel : ids[0], moved: false, drag: null };
 }
 function v3Move(e){
   const p = V3.pd; if (!p) return;
@@ -1833,6 +1853,9 @@ function v3Up(){
   const p = V3.pd; V3.pd = null; if (!p || !V3.rd) return; V3.rd.domElement.style.cursor = '';
   if (p.drag){ markDirty(); v3Build(); return; }
   if (p.moved || !V3.edit) return;
+  if (V3.mv){ const wid = V3.mv, tid = p.ids.find(id => { const o = itemById(S.D, id); return o && HOLDS(o.k); }); V3.mv = null; v3Tip();
+    if (!tid) return toast('작품을 놓을 수 있는 자리가 아니에요 · 다시 [옮기기]를 눌러 주세요');
+    const t = itemById(S.D, tid), before = K[t.k].one && (t.ws || []).filter(x => x !== wid).length; plMove(wid, tid); S.sel = tid; v3Build(); return toast(`${plTitle(S.D, t)}에 놓았어요${before ? ' · 있던 작품은 자리에서 빠졌어요' : ''}`); }
   if (!p.ids.length) return v3Select(null);
   const i = p.ids.indexOf(S.sel); v3Select(i >= 0 ? p.ids[(i + 1) % p.ids.length] : p.ids[0]);   // 같은 곳을 한 번 더 누르면 아래 것
 }
@@ -2048,6 +2071,7 @@ svg .hold.drop{stroke:var(--plhi)!important;stroke-width:8!important;fill:color-
 .v3-sel{position:absolute;left:16px;bottom:44px;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(20,30,25,.18);padding:12px 14px;display:flex;flex-direction:column;gap:9px;max-width:440px}.v3-sel[hidden]{display:none}
 .v3-s1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.v3-s1 span{font-size:12px;color:var(--muted)}.v3-b{display:flex;gap:6px;flex-wrap:wrap}
 .v3-wk{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px}.v3-wk span{font-weight:600}.v3-wk i{font-style:normal;color:var(--muted);font-size:12px;width:100%}.v3-wk b{color:#b3402f;font-size:12px;width:100%}
+.v3-pl{display:flex;flex-direction:column;gap:6px}.v3-pw{display:flex;align-items:center;gap:6px}.v3-pw b{flex:1;font-size:13px}.v3 .v3-pw button{padding:5px 10px;font-size:12px}.v3-pl select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--bg);color:var(--ink)}
 .v3-st{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.v3-st>span{font-size:12px;color:var(--muted);width:100%}.v3-st i{font-style:normal;font-size:11px;opacity:.7}
 .v3-tip{position:absolute;left:0;right:0;bottom:0;margin:0;padding:10px 16px;font-size:12px;color:var(--muted);text-align:center;pointer-events:none}
 .nudge>div{display:flex;gap:4px}
