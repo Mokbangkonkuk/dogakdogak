@@ -1625,6 +1625,14 @@ function v3HangFace(it){
     const th = (Math.min(o.w, o.h) + (o.k === 'cloth' ? 6 : 0)) / 2, oc = long ? (q.y0 + q.y1) / 2 : (q.x0 + q.x1) / 2, f = (oc - hc) + sg * th; if (off == null || f * sg > off * sg) off = f; });
   return { long, sg, off: off == null ? 0 : off, on: off != null };
 }
+function hangStack(objs, base){   // 63q판: 벽 걸이는 위로 쌓기 · 2 m 넘으면 옆 줄로
+  const gap = 3, top = 200, cols = []; let c = { items: [], y: base, w: 0 };
+  objs.forEach(o => { if (c.items.length && c.y + o.h > top){ cols.push(c); c = { items: [], y: base, w: 0 }; } c.items.push({ o, y: c.y }); c.y += o.h + gap; c.w = Math.max(c.w, o.w); });
+  if (c.items.length) cols.push(c);
+  const tw = cols.reduce((a, k) => a + k.w, 0) + gap * Math.max(0, cols.length - 1); let x = -tw / 2; const out = [];
+  cols.forEach(k => { k.items.forEach(p => out.push({ o: p.o, a: x + k.w / 2, y: p.y })); x += k.w + gap; });
+  return out;
+}
 function v3PutObjs(g, it){
   const objs = v3Objs(it); if (!objs.length || BASE3[it.k] == null) return;
   const base = base3(it);
@@ -1636,10 +1644,10 @@ function v3PutObjs(g, it){
       v3Box(g, o.w, o.h, o.d, 0, v3Mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, Math.cos(a) * rr, Math.sin(a) * rr); });
     return;
   }
-  if (it.k === 'hang'){   // 벽에 걸어요: 긴 쪽으로 한 줄, 높이는 위로 · 63p판: 벽(천) 겉면에
-    const f = v3HangFace(it), L = f.long ? it.w : it.h; let x = -objs.reduce((a, o) => a + o.w, 0) / 2 - (objs.length - 1) * 1.5;
-    objs.forEach(o => { const n = f.on ? f.off + f.sg * (o.d / 2 + 1.2) : 0, a = x + o.w / 2;
-      v3Box(g, f.long ? o.w : o.d, o.h, f.long ? o.d : o.w, base, v3Mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, f.long ? a : n, f.long ? n : a); x += o.w + 3; });
+  if (it.k === 'hang'){   // 벽에 걸어요 · 63p판: 벽(천) 겉면에 · 63q판: 위로 쌓기
+    const f = v3HangFace(it);
+    hangStack(objs, base).forEach(p => { const o = p.o, n = f.on ? f.off + f.sg * (o.d / 2 + 1.2) : 0;
+      v3Box(g, f.long ? o.w : o.d, o.h, f.long ? o.d : o.w, p.y, v3Mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, f.long ? p.a : n, f.long ? n : p.a); });
     return;
   }
   const pw = it.k === 'cone' ? Math.max(it.tp || 0, 10) : it.w, pd = it.k === 'cone' ? pw : it.h;
@@ -1652,7 +1660,7 @@ async function open3D(){
   const ov = document.createElement('div'); ov.className = 'v3'; ov.id = 'v3';
   ov.innerHTML = `<div class="v3-top"><b>입체로 보기</b><span class="v3-h">입간판 · 천 2 m · 전시대 89 cm · 긴 테이블 70 cm · 전구 레일은 입간판 위</span><span class="sp"></span>
     <div class="v3-vw"><button data-v3="iso" aria-pressed="true">비스듬히</button><button data-v3="top" aria-pressed="false">위에서</button><button data-v3="eye" aria-pressed="false">입구에서</button></div>
-    <button data-v3="works" aria-pressed="true" title="올린 작품 보이기 · 숨기기">작품 보이기</button><button data-v3="edit" aria-pressed="false" class="v3-ed">✎ 수정하기</button><button data-v3="undo" title="Cmd/Ctrl + Z" hidden>↶ 되돌리기</button><button data-v3="close" class="v3-x">닫기</button></div>
+    <button data-v3="works" aria-pressed="true" title="올린 작품 보이기 · 숨기기">작품 보이기</button><button data-v3="edit" aria-pressed="false" class="v3-ed">✎ 수정하기</button><button data-v3="undo" title="Cmd/Ctrl + Z" hidden>↶ 되돌리기</button><button data-v3="share" title="둘러보기만 되는 링크 · 링크 받은 사람만">🔗 공유 링크</button><button data-v3="close" class="v3-x">닫기</button></div>
     <div class="v3-cv" id="v3cv"><p class="v3-load">불러오는 중…</p></div>
     <div class="v3-sel" id="v3sel" hidden></div>
     <p class="v3-tip" id="v3tip"></p>`;
@@ -1795,6 +1803,7 @@ function v3Click(e){
   const rm = e.target.closest('[data-v3x]'); if (rm){ plMove(rm.dataset.v3x, null); toast('자리에서 뺐어요 · 작품 배치에서 다시 놓을 수 있어요'); return v3Build(); }
   const b = e.target.closest('[data-v3]'); if (!b) return; const k = b.dataset.v3;
   if (k === 'close') return close3D();
+  if (k === 'share') return copyText(DG.SITE + 'view3d/?s=' + encodeURIComponent(X.exhId), S.dirty ? '링크를 복사했어요 · [저장하기]를 눌러야 바뀐 배치가 보여요' : '입체 보기 링크를 복사했어요 · 둘러보기만 돼요');   // 63q판
   if (k === 'edit') return v3Edit(!V3.edit);
   if (k === 'works'){ V3.works = V3.works === false; b.setAttribute('aria-pressed', V3.works); b.textContent = V3.works ? '작품 보이기' : '작품 숨김'; if (V3.T) v3Build(); return; }
   if (k === 'iso' || k === 'top' || k === 'eye') return v3View(k);
@@ -2120,7 +2129,7 @@ details>summary{cursor:pointer;color:var(--muted);font-size:12.5px;padding:6px 0
 .qr{width:196px;height:196px;background:#fff;padding:8px;border-radius:8px;border:1px solid var(--line);flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;color:#5b665e;text-align:center}
 .qr img,.qr canvas{width:180px!important;height:180px!important}
 .url{font-size:12.5px;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;font-size:13px;font-weight:500;opacity:0;transition:.2s;pointer-events:none;z-index:60;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;font-size:13px;font-weight:500;opacity:0;transition:.2s;pointer-events:none;z-index:80;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .pvwrap{position:fixed;inset:0;z-index:50;background:rgba(10,14,12,.55);display:flex;flex-direction:column;align-items:center;padding:12px}
 .pvwrap[hidden]{display:none}

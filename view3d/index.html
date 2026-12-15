@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef0eb">
+<meta name="robots" content="noindex">
+<title>목방 전시회 · 입체로 둘러보기</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="목방 전시회 · 입체로 둘러보기">
+<meta property="og:description" content="전시장 배치를 입체로 둘러볼 수 있어요">
+<link rel="icon" type="image/png" sizes="48x48" href="../favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<!-- 63q판: 입체로 보기 공유 페이지 — 링크 받은 사람만 · 둘러보기만 (수정 없음 · 학번 없음).
+     배치는 도각도각 [✎ 전시대 · 벽 그리기]에서 [저장하기]한 것이 보여요. 서버 주소는 ../config.js에서 읽어요. -->
+<style>
+:root{--bg:#eef0eb;--ink:#1d2420;--muted:#5b665e;--accent:#2d5a46;--on-accent:#fff;--card:#fbfbf8;--line:#d6dbd2;--soft:#e1eae3;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+.app{position:fixed;inset:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:var(--card);border-bottom:1px solid var(--line)}
+.top img{height:24px}.tt{display:flex;flex-direction:column;line-height:1.3;margin-right:auto}.tt b{font-size:15px}.tt span{font-size:12px;color:var(--muted)}
+.vw{display:flex;gap:4px;flex-wrap:wrap}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:7px 11px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.cv{flex:1;position:relative;min-height:0;overflow:hidden;touch-action:none}.cv canvas{display:block;width:100%;height:100%;cursor:grab}.cv canvas:active{cursor:grabbing}
+.msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--muted);margin:0;line-height:1.7}
+.card{position:absolute;left:12px;right:12px;bottom:calc(40px + env(safe-area-inset-bottom));max-width:420px;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(20,30,25,.18);padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.card .h{display:flex;align-items:center;gap:8px}.card .h b{flex:1}.card .h button{padding:4px 9px}
+.card .w{display:flex;flex-direction:column}.card .w span{font-size:12px;color:var(--muted)}
+.tip{position:absolute;left:0;right:0;bottom:0;margin:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));font-size:12px;color:var(--muted);text-align:center;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top"><img src="../logo.png" alt="목방"><div class="tt"><b id="title">입체로 둘러보기</b><span>입간판 · 천 2 m · 전시대 89 cm · 긴 테이블 70 cm</span></div>
+    <div class="vw"><button data-v="iso" aria-pressed="true">비스듬히</button><button data-v="top" aria-pressed="false">위에서</button><button data-v="eye" aria-pressed="false">입구에서</button><button data-v="works" aria-pressed="true">작품 보이기</button></div></header>
+  <div class="cv" id="cv"><p class="msg" id="msg">불러오는 중…</p><div class="card" id="card" hidden></div><p class="tip" id="tip"></p></div>
+</div>
+<script src="../config.js"></script>
+<script>
+(function(){
+'use strict';
+const API = String(window.DOGAK_API || '').trim();
+const SID = (new URLSearchParams(location.search).get('s') || '').replace(/[^\w-]/g, '').slice(0, 40);
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const THREE_URLS = ['https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js', 'https://unpkg.com/three@0.170.0/build/three.module.min.js'];
+async function loadThree(){ let err; for (const u of THREE_URLS){ try { return await import(u); } catch(e){ err = e; } } throw err; }
+async function api(fn, ...args){
+  let r; try { r = await fetch(API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) }); }
+  catch(e){ throw new Error(navigator.onLine === false ? '인터넷에 연결되어 있지 않아요.' : '서버에 연결하지 못했어요.'); }
+  let j = null; try { j = await r.json(); } catch(e){}
+  if (!j) throw new Error('서버 응답을 읽지 못했어요.');
+  if (!j.ok) throw new Error(String(j.error || '불러오지 못했어요.'));
+  return j.data;
+}
+
+/* ---------- 도각도각 입체 보기(annae.js)와 같은 규칙 ---------- */
+const NAME = { stand: '전시대', table: '긴 테이블', hang: '벽 걸이 자리', floor: '바닥 자리', cone: '크리스마스 트리', custom: '꾸밈' };
+const HOLDS = k => !!NAME[k];
+const C3 = { stand: '#e8e2d6', table: '#d8c3a5', wall: '#cdd3cf', cloth: '#2b2f2c', rail: '#c99700', tv: '#1d211f', hang: '#bcd3c1', floor: '#cfd8d1', custom: '#ffe1b8', door: '#5d7d68', exit: '#9aa29e', zone: '#dde4dd', has: '#7fb08f' };
+const BASE3 = { stand: 89, table: 70, floor: 1.2, custom: 120, hang: 110 };
+const WOOD3 = ['#b07a4f', '#8a5a35', '#c9a06e', '#6f4a2e', '#a3683b', '#d1b48a'];
+let M = null, WORKS = [], V = {}, showWorks = true;
+const base3 = it => it.k === 'cone' ? (it.z || 180) : BASE3[it.k];
+function bbox(it){
+  if (!it.r) return { x0: it.x, y0: it.y, x1: it.x + it.w, y1: it.y + it.h };
+  const a = it.r * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), cx = it.x + it.w / 2, cy = it.y + it.h / 2, hw = (it.w * c + it.h * sn) / 2, hh = (it.w * sn + it.h * c) / 2;
+  return { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh };
+}
+function objsOf(it){
+  const out = []; (it.ws || []).forEach((wid, wi) => { const w = WORKS.find(x => x.id === wid); if (!w) return;
+    const os = (w.objs || []).filter(o => o.n || o.w || o.h); (os.length ? os : [{}]).forEach(o => out.push({ w: o.w ? o.w / 10 : 10, d: o.d ? o.d / 10 : 10, h: o.h ? o.h / 10 : 10, guess: !(o.w && o.d && o.h), c: WOOD3[wi % WOOD3.length] })); });
+  return out;
+}
+function pack(objs, W, D){
+  const gap = 3, rows = []; let row = { items: [], w: 0, d: 0 };
+  objs.forEach(o => { if (row.items.length && row.w + gap + o.w > W){ rows.push(row); row = { items: [], w: 0, d: 0 }; } row.w += (row.items.length ? gap : 0) + o.w; row.items.push(o); row.d = Math.max(row.d, o.d); });
+  if (row.items.length) rows.push(row);
+  const totD = rows.reduce((a, r) => a + r.d, 0) + gap * Math.max(0, rows.length - 1); let z = -totD / 2; const out = [];
+  rows.forEach(r => { let x = -r.w / 2; r.items.forEach(o => { out.push({ o, x: x + o.w / 2, z: z + r.d / 2 }); x += o.w + gap; }); z += r.d + gap; });
+  return out;
+}
+function hangFace(it){
+  const long = it.w >= it.h, b = bbox(it), hc = long ? it.y + it.h / 2 : it.x + it.w / 2, rc = long ? M.H / 2 : M.W / 2;
+  const ws = M.items.filter(o => (o.k === 'wall' || o.k === 'cloth') && (q => q.x0 < b.x1 + 4 && q.x1 > b.x0 - 4 && q.y0 < b.y1 + 4 && q.y1 > b.y0 - 4)(bbox(o)));
+  const oc0 = ws.length ? ws.reduce((a, o) => { const q = bbox(o); return a + (long ? (q.y0 + q.y1) / 2 : (q.x0 + q.x1) / 2); }, 0) / ws.length : hc;
+  const sg = Math.abs(hc - oc0) >= 2 ? (hc > oc0 ? 1 : -1) : (rc >= hc ? 1 : -1);
+  let off = null;
+  ws.forEach(o => { const q = bbox(o), th = (Math.min(o.w, o.h) + (o.k === 'cloth' ? 6 : 0)) / 2, oc = long ? (q.y0 + q.y1) / 2 : (q.x0 + q.x1) / 2, f = (oc - hc) + sg * th; if (off == null || f * sg > off * sg) off = f; });
+  return { long, sg, off: off == null ? 0 : off, on: off != null };
+}
+function mat(c, o){ return new V.T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.88, metalness: 0 }, o || {})); }
+function box(g, w, h, d, y, m, id, x, z){ const T = V.T, ms = new T.Mesh(new T.BoxGeometry(Math.max(w, 0.5), Math.max(h, 0.5), Math.max(d, 0.5)), m); ms.position.set(x || 0, y + h / 2, z || 0); if (id){ ms.userData.id = id; V.pick.push(ms); } g.add(ms); return ms; }
+function hangStack(objs, base){   // 63q판: 벽 걸이는 위로 쌓기 · 2 m 넘으면 옆 줄로
+  const gap = 3, top = 200, cols = []; let c = { items: [], y: base, w: 0 };
+  objs.forEach(o => { if (c.items.length && c.y + o.h > top){ cols.push(c); c = { items: [], y: base, w: 0 }; } c.items.push({ o, y: c.y }); c.y += o.h + gap; c.w = Math.max(c.w, o.w); });
+  if (c.items.length) cols.push(c);
+  const tw = cols.reduce((a, k) => a + k.w, 0) + gap * Math.max(0, cols.length - 1); let x = -tw / 2; const out = [];
+  cols.forEach(k => { k.items.forEach(p => out.push({ o: p.o, a: x + k.w / 2, y: p.y })); x += k.w + gap; });
+  return out;
+}
+function putObjs(g, it){
+  const objs = objsOf(it); if (!objs.length) return; const om = o => mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {});
+  if (it.k === 'cone'){
+    const z = it.z || 180, R = it.w / 2, b0 = Math.min(25, z * 0.15) * 0.6, small = objs.filter(o => Math.max(o.w, o.d, o.h) <= 30), big = objs.filter(o => Math.max(o.w, o.d, o.h) > 30);
+    small.forEach((o, i) => { const t = (i + 0.5) / small.length, y = b0 + 15 + (z - b0 - 40) * t, rr = R * (1 - (y - b0) / (z - b0)) * 0.9 + 3, a = i * 2.4; box(g, o.w, o.h, o.d, y - o.h / 2, om(o), it.id, Math.cos(a) * rr, Math.sin(a) * rr * (it.h / it.w)); });
+    big.forEach((o, i) => { const a = i / big.length * Math.PI * 2 + 0.4, rr = R + Math.max(o.w, o.d) / 2 + 4; box(g, o.w, o.h, o.d, 0, om(o), it.id, Math.cos(a) * rr, Math.sin(a) * rr); });
+    return;
+  }
+  if (it.k === 'hang'){
+    const f = hangFace(it);
+    hangStack(objs, 110).forEach(p => { const o = p.o, n = f.on ? f.off + f.sg * (o.d / 2 + 1.2) : 0; box(g, f.long ? o.w : o.d, o.h, f.long ? o.d : o.w, p.y, om(o), it.id, f.long ? p.a : n, f.long ? n : p.a); });
+    return;
+  }
+  const b = base3(it); if (b == null) return;
+  pack(objs, it.w, it.h).forEach(p => box(g, p.o.w, p.o.h, p.o.d, b, om(p.o), it.id, p.x, p.z));
+}
+function clear(){ const w = V.world; while (w.children.length){ const c = w.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); } V.pick = []; V.groups = {}; }
+function build(){
+  const T = V.T; clear();
+  const room = new T.Group(); V.world.add(room);
+  box(room, M.W, 2, M.H, -2, mat('#f8f7f2'), null, M.W / 2, M.H / 2);
+  const pts = []; for (let x = 100; x < M.W; x += 100) pts.push(x, 0.3, 0, x, 0.3, M.H); for (let z = 100; z < M.H; z += 100) pts.push(0, 0.3, z, M.W, 0.3, z);
+  const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); room.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0xdadfd8 })));
+  const sk = mat('#3b403c'); box(room, M.W + 8, 8, 4, 0, sk, null, M.W / 2, -2); box(room, M.W + 8, 8, 4, 0, sk, null, M.W / 2, M.H + 2); box(room, 4, 8, M.H, 0, sk, null, -2, M.H / 2); box(room, 4, 8, M.H, 0, sk, null, M.W + 2, M.H / 2);
+  M.items.forEach(it => {
+    if (it.k === 'text') return;
+    const g = new T.Group(); g.position.set(it.x + it.w / 2, 0, it.y + it.h / 2); if (it.r) g.rotation.y = -it.r * Math.PI / 180;
+    const w = it.w, d = it.h, id = HOLDS(it.k) ? it.id : null, has = (it.ws || []).length > 0;
+    switch (it.k){
+      case 'stand': box(g, w, 89, d, 0, mat(C3.stand), id); if (has) box(g, w + 0.6, 1.2, d + 0.6, 89, mat(C3.has), id); break;
+      case 'table': { const tm = mat(C3.table); box(g, w, 4, d, 66, tm, id); const lx = w / 2 - 6, lz = d / 2 - 6; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(g, 4, 66, 4, 0, tm, id, a * lx, b * lz)); if (has) box(g, w - 4, 0.8, d - 4, 70, mat(C3.has), id); break; }
+      case 'floor': { const m = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, 1.2, 40), mat(has ? C3.has : C3.floor)); m.scale.z = d / w; m.position.y = 0.6; m.userData.id = id; V.pick.push(m); g.add(m); break; }
+      case 'hang': { const f = hangFace(it), n = f.on ? f.off + f.sg * 0.6 : 0, mt = mat(has ? C3.has : C3.hang);
+        if (f.on) box(g, f.long ? w : 1, 60, f.long ? 1 : d, 110, mt, id, f.long ? 0 : n, f.long ? n : 0); else box(g, w, 60, Math.max(d, 2), 110, mt, id); break; }
+      case 'custom': box(g, w, 120, d, 0, mat(C3.custom, { transparent: true, opacity: 0.9 }), id); if (has) box(g, w + 0.6, 1.2, d + 0.6, 120, mat(C3.has), id); break;
+      case 'cone': { const z = it.z || 180, R = w / 2, green = mat('#2f6b45', { roughness: 0.95 }), sx = d / w, th = Math.min(25, z * 0.15);
+        const tr = new T.Mesh(new T.CylinderGeometry(5, 6, th, 12), mat('#6f4a2e')); tr.position.y = th / 2; tr.userData.id = id; V.pick.push(tr); g.add(tr);
+        const b0 = th * 0.6, span = z - b0;
+        [[0, 0.55, 1], [0.3, 0.8, 0.78], [0.58, 1, 0.55]].forEach(([a, c, rk]) => { const h0 = b0 + span * a, h1 = b0 + span * c, m = new T.Mesh(new T.ConeGeometry(R * rk, h1 - h0, 28), green); m.scale.z = sx; m.position.y = (h0 + h1) / 2; m.userData.id = id; V.pick.push(m); g.add(m); });
+        const st = new T.Mesh(new T.OctahedronGeometry(7), mat('#ffc21a', { emissive: '#ffc21a', emissiveIntensity: 0.7 })); st.position.y = z + 4; g.add(st);
+        if (has){ const ring = new T.Mesh(new T.CylinderGeometry(R + 2, R + 2, 1, 40), mat(C3.has)); ring.scale.z = sx; ring.position.y = 0.5; g.add(ring); } break; }
+      case 'wall': box(g, w, 200, d, 0, mat(C3.wall)); break;
+      case 'cloth': box(g, w + 2, 201, d + 6, 0, mat(C3.cloth, { roughness: 1 })); break;
+      case 'rail': { const rm = mat(C3.rail, { metalness: 0.3, roughness: 0.5 }), long = w >= d, L = long ? w : d; box(g, long ? w : 4, 4, long ? 4 : d, 201, rm);
+        const n = Math.max(2, Math.round(L / 35)), hm = mat('#3a3a36', { emissive: '#ffcc55', emissiveIntensity: 0.25 });
+        for (let i = 0; i < n; i++){ const t = -L / 2 + L * (i + 0.5) / n; box(g, 6, 10, 6, 191, hm, null, long ? t : 0, long ? 0 : t); } break; }
+      case 'light': { const b = new T.Mesh(new T.SphereGeometry(7, 20, 14), mat('#ffc21a', { emissive: '#ffc21a', emissiveIntensity: 0.9 })); b.position.y = 192; g.add(b);
+        const c = new T.Mesh(new T.CylinderGeometry(4, w / 2, 186, 32, 1, true), new T.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.13, depthWrite: false, side: T.DoubleSide })); c.scale.z = d / w; c.position.y = 93; g.add(c); break; }
+      case 'tv': box(g, w, 70, Math.max(d, 4), 100, mat(C3.tv, { roughness: 0.4 })); break;
+      case 'door': case 'exit': box(g, w, 1, d, 0, mat(C3[it.k])); break;
+      case 'zone': box(g, w, 0.4, d, 0, mat(C3.zone, { transparent: true, opacity: 0.55 })); break;
+    }
+    if (has && showWorks) putObjs(g, it);
+    V.world.add(g); V.groups[it.id] = g;
+  });
+  mark(); draw();
+}
+function mark(){ if (V.hl){ V.world.remove(V.hl); V.hl.geometry.dispose(); V.hl.material.dispose(); V.hl = null; } const g = V.sel && V.groups[V.sel]; if (g){ V.hl = new V.T.BoxHelper(g, 0x2f8a5a); V.world.add(V.hl); } }
+
+/* ---------- 카메라 ---------- */
+function draw(){ if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; V.rd.render(V.sc, V.cam); }); }
+function cam(){ const o = V.orb, s = Math.sin(o.ph); V.cam.position.set(o.tx + o.r * s * Math.sin(o.th), o.ty + o.r * Math.cos(o.ph), o.tz + o.r * s * Math.cos(o.th)); V.cam.lookAt(o.tx, o.ty, o.tz); draw(); }
+function press(v){ document.querySelectorAll('.vw [data-v]').forEach(b => { if (b.dataset.v !== 'works') b.setAttribute('aria-pressed', b.dataset.v === v); }); }
+function view(v){
+  const cx = M.W / 2, cz = M.H / 2, big = Math.max(M.W, M.H), narrow = innerWidth < 700 ? 1.35 : 1;
+  if (v === 'top') Object.assign(V.orb, { tx: cx, ty: 0, tz: cz, r: big * 1.25 * narrow, ph: 0.02, th: 0 });
+  else if (v === 'eye'){
+    const d = M.items.find(it => it.k === 'door'); if (!d) return view('iso');
+    let px = d.x + d.w / 2, pz = d.y + d.h / 2; const k = Math.hypot(cx - px, cz - pz) || 1; px += (cx - px) / k * 40; pz += (cz - pz) / k * 40;
+    const dx = px - cx, dy = 160 - 90, dz = pz - cz, r = Math.hypot(dx, dy, dz) || 1; Object.assign(V.orb, { tx: cx, ty: 90, tz: cz, r, ph: Math.acos(dy / r), th: Math.atan2(dx, dz) });
+  }
+  else Object.assign(V.orb, { tx: cx, ty: 40, tz: cz, r: big * 0.95 * narrow, ph: 0.92, th: 0.35 });
+  press(v); cam();
+}
+function resize(){ const r = V.cv.getBoundingClientRect(); if (!r.width || !r.height) return; V.rd.setSize(r.width, r.height, false); V.cam.aspect = r.width / r.height; V.cam.updateProjectionMatrix(); draw(); }
+function ndc(x, y){ const r = V.rd.domElement.getBoundingClientRect(); return new V.T.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); }
+function hits(x, y){ V.ray.setFromCamera(ndc(x, y), V.cam); const out = []; V.ray.intersectObjects(V.pick, false).forEach(h => { const id = h.object.userData.id; if (id && !out.includes(id)) out.push(id); }); return out; }
+function ground(x, y){ V.ray.setFromCamera(ndc(x, y), V.cam); const p = new V.T.Vector3(); return V.ray.ray.intersectPlane(V.gp, p) ? p : null; }
+function orbit(dx, dy){ const o = V.orb; o.th -= dx * 0.006; o.ph = Math.max(0.02, Math.min(1.52, o.ph - dy * 0.006)); press(''); cam(); }
+function pan(dx, dy){ const o = V.orb, k = o.r * 0.0016; o.tx += (-Math.cos(o.th) * dx - Math.sin(o.th) * dy) * k; o.tz += (Math.sin(o.th) * dx - Math.cos(o.th) * dy) * k; press(''); cam(); }
+function zoom(f){ const o = V.orb; o.r = Math.max(80, Math.min(9000, o.r * f)); press(''); cam(); }
+function focus(x, y){ const g = ground(x, y); if (!g) return; const o = V.orb; o.tx = g.x; o.tz = g.z; o.ty = 40; o.r = Math.min(o.r, 450); o.ph = Math.min(1.25, Math.max(o.ph, 0.95)); press(''); cam(); }
+
+/* 누른 자리의 작품 */
+function placeName(it){ if (it.lab) return it.lab; const same = M.items.filter(x => x.k === it.k && !x.lab).sort((a, b) => Math.round(a.y / 50) - Math.round(b.y / 50) || a.x - b.x); return same.length > 1 ? `${NAME[it.k]} ${same.indexOf(it) + 1}` : NAME[it.k]; }
+function showCard(id){
+  V.sel = id || null; mark(); draw(); const el = $('#card'), it = id && M.items.find(x => x.id === id);
+  if (!it){ el.hidden = true; return; }
+  const ws = (it.ws || []).map(w => WORKS.find(x => x.id === w)).filter(Boolean);
+  el.innerHTML = `<div class="h"><b>${esc(placeName(it))}</b><button data-x>닫기</button></div>` + (ws.length ? ws.map(w => `<div class="w"><b>${esc(w.t || '(제목 없음)')}</b>${(w.who || []).length ? `<span>${esc(w.who.map(p => p.n + (p.g ? ` (${p.g}기)` : '')).join(', '))}</span>` : ''}</div>`).join('') : '<span style="color:var(--muted)">아직 올린 작품이 없어요</span>');
+  el.hidden = false;
+}
+
+function wire(){
+  const el = V.rd.domElement, P = new Map(); let st = null;
+  el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch(_){} P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (P.size === 1) st = { x: e.clientX, y: e.clientY, moved: false, pan: e.button === 2 || e.shiftKey, t: Date.now() }; else { st = st || {}; st.moved = true; st.two = true; } });
+  el.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return;
+    if (P.size >= 2){ const [a, b] = [...P.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y), m0 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; p.x = e.clientX; p.y = e.clientY;
+      const [c, d] = [...P.values()], d1 = Math.hypot(c.x - d.x, c.y - d.y), m1 = { x: (c.x + d.x) / 2, y: (c.y + d.y) / 2 }; if (d0 > 0 && d1 > 0) zoom(d0 / d1); pan(m1.x - m0.x, m1.y - m0.y); return; }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; if (st && !st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 5) return; if (st) st.moved = true; p.x = e.clientX; p.y = e.clientY;
+    if (st && st.two) return; st && st.pan ? pan(dx, dy) : orbit(dx, dy); });
+  const up = e => { P.delete(e.pointerId); if (P.size) return; const s = st; st = null; if (!s || s.moved || e.type === 'pointercancel') return;
+    const now = Date.now(); if (V.lastTap && now - V.lastTap.t < 320 && Math.hypot(e.clientX - V.lastTap.x, e.clientY - V.lastTap.y) < 30){ V.lastTap = null; return focus(e.clientX, e.clientY); }
+    V.lastTap = { t: now, x: e.clientX, y: e.clientY }; const h = hits(e.clientX, e.clientY); showCard(h[0]); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const c = e.code, o = V.orb, k = o.r * 0.06, mv = (dx, dz) => { o.tx += (Math.cos(o.th) * dx + Math.sin(o.th) * dz) * k; o.tz += (-Math.sin(o.th) * dx + Math.cos(o.th) * dz) * k; press(''); cam(); };
+    if (c === 'KeyW' || c === 'ArrowUp') mv(0, -1); else if (c === 'KeyS' || c === 'ArrowDown') mv(0, 1); else if (c === 'KeyA' || c === 'ArrowLeft') mv(-1, 0); else if (c === 'KeyD' || c === 'ArrowRight') mv(1, 0);
+    else if (c === 'KeyQ'){ o.th += 0.08; cam(); } else if (c === 'KeyE'){ o.th -= 0.08; cam(); } else if (e.key === '+' || e.key === '=') zoom(0.85); else if (e.key === '-') zoom(1.18); else if (e.key === 'Escape') showCard(null); else return; e.preventDefault(); });
+  document.querySelector('.vw').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return;
+    if (b.dataset.v === 'works'){ showWorks = !showWorks; b.setAttribute('aria-pressed', showWorks); b.textContent = showWorks ? '작품 보이기' : '작품 숨김'; return build(); } view(b.dataset.v); });
+  $('#card').addEventListener('click', e => { if (e.target.closest('[data-x]')) showCard(null); });
+  new ResizeObserver(resize).observe(V.cv);
+}
+
+async function start(){
+  const msg = $('#msg');
+  if (!SID) return msg.textContent = '링크가 잘못됐어요. 받은 링크를 다시 확인해 주세요.';
+  let d; try { d = await api('ga3d', SID); } catch(e){ return msg.textContent = e.message; }
+  if (d && d.ex && d.ex.title){ $('#title').textContent = d.ex.title; document.title = d.ex.title + ' · 입체로 둘러보기'; }
+  if (!d || !d.ready || !d.map) return msg.textContent = '아직 전시장 배치가 저장되지 않았어요.';
+  M = d.map; M.items = M.items || []; M.W = M.W || 1500; M.H = M.H || 1000; WORKS = d.works || [];
+  let T; try { T = await loadThree(); } catch(e){ return msg.textContent = '입체 화면을 불러오지 못했어요 · 인터넷 연결을 확인해 주세요'; }
+  msg.remove();
+  const cv = $('#cv'), rd = new T.WebGLRenderer({ antialias: true }); rd.setPixelRatio(Math.min(2, devicePixelRatio || 1)); cv.prepend(rd.domElement);
+  const sc = new T.Scene(); sc.background = new T.Color('#eef0ec');
+  const camera = new T.PerspectiveCamera(45, 1, 5, 40000);
+  sc.add(new T.HemisphereLight(0xffffff, 0xaab0a8, 2.2)); const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(-700, 1400, 900); sc.add(sun);
+  const world = new T.Group(); sc.add(world);
+  Object.assign(V, { T, rd, sc, cam: camera, world, cv, pick: [], groups: {}, ray: new T.Raycaster(), gp: new T.Plane(new T.Vector3(0, 1, 0), 0), orb: { th: 0, ph: 1, r: 1000, tx: 0, ty: 0, tz: 0 } });
+  $('#tip').textContent = TOUCH ? '한 손가락 = 돌려 보기 · 두 손가락 = 확대 · 밀기 · 두 번 톡 = 그곳으로 · 자리를 누르면 작품' : '끌기 = 돌려 보기 · 오른쪽 끌기 = 밀어 보기 · 휠 = 확대 · 두 번 누르기 = 그곳으로 · 자리를 누르면 작품 · W A S D 움직이기';
+  wire(); build(); resize(); view('iso');
+}
+start();
+})();
+</script>
+</body>
+</html>
