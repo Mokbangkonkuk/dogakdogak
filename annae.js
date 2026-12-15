@@ -92,6 +92,11 @@ function stackOf(it){
   return items.filter(o => o === it || (RANK[o.k] && (() => { const q = bbox(o); return q.x0 < b.x1 + g && q.x1 > b.x0 - g && q.y0 < b.y1 + g && q.y1 > b.y0 - g; })()))
     .sort((a, c) => (RANK[c.k] - RANK[a.k]) || (items.indexOf(c) - items.indexOf(a)));
 }
+/* 63j판: 천 사용량 — 높이는 2 m 고정이라 (총 길이 × 2 m) 가 천으로 채울 면적 */
+const CLOTH_H = 200;
+function clothTotal(){ const cs = S.D.map.items.filter(it => it.k === 'cloth'), len = cs.reduce((a, it) => a + Math.max(it.w, it.h), 0); return { n: cs.length, len, area: len / 100 * (CLOTH_H / 100) }; }
+const r1 = v => String(Math.round(v * 10) / 10);
+function clothTxt(){ const t = clothTotal(); return `천 ${t.n}장 · 길이 ${r1(t.len / 100)} m × 높이 2 m = ${r1(t.area)} ㎡`; }
 function limitWarn(k){ if (!LIMIT[k]) return; const n = S.D.map.items.filter(it => it.k === k).length; if (n > LIMIT[k]) toast(`${K[k].name}은 ${LIMIT[k]}개뿐이에요 · 지금 ${n}개`); }
 
 /* 출품 기획서 → 관람객에게 보일 작품 (Annae.gs의 gaWorks_와 같은 규칙. 학번은 넣지 않아요) */
@@ -725,7 +730,7 @@ function drawMap(fit){
   svg.setAttribute('viewBox', r.vb); svg.innerHTML = r.body + rsz + msv;
   svg.classList.toggle('placing', !!S.place);
   const h = $('#maphint'), c = {}; S.D.map.items.forEach(it => { c[it.k] = (c[it.k] || 0) + 1; });
-  const cnt = ['stand', 'table', 'hang', 'wall', 'cloth', 'light', 'rail'].filter(k => c[k]).map(k => limTxt(k, c[k])).join(' · ');
+  const cnt = ['stand', 'table', 'hang', 'wall', 'cloth', 'light', 'rail'].filter(k => c[k]).map(k => k === 'cloth' ? clothTxt() : limTxt(k, c[k])).join(' · ');
   if (h) h.textContent = S.pick ? `보는 순서대로 전시대를 눌러 주세요 (${S.pick.length} / ${S.D.order.length})`
     : S.place ? '계속 누르면 계속 놓여요 · R 키로 가로 · 세로 돌리기 · Esc로 끝'
     : ms.length > 1 ? `${ms.length}개 골랐어요 · 끌면 같이 옮겨져요 · Option(Alt) 누른 채 끌면 복사 · 화살표 키로 조금씩`
