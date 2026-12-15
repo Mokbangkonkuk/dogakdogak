@@ -1622,11 +1622,11 @@ async function open3D(){
   const ov = document.createElement('div'); ov.className = 'v3'; ov.id = 'v3';
   ov.innerHTML = `<div class="v3-top"><b>입체로 보기</b><span class="v3-h">입간판 · 천 2 m · 전시대 89 cm · 긴 테이블 70 cm · 전구 레일은 입간판 위</span><span class="sp"></span>
     <div class="v3-vw"><button data-v3="iso" aria-pressed="true">비스듬히</button><button data-v3="top" aria-pressed="false">위에서</button><button data-v3="eye" aria-pressed="false">입구에서</button></div>
-    <button data-v3="undo" title="Cmd/Ctrl + Z">↶ 되돌리기</button><button data-v3="close" class="v3-x">닫기</button></div>
+    <button data-v3="edit" aria-pressed="false" class="v3-ed">✎ 수정하기</button><button data-v3="undo" title="Cmd/Ctrl + Z" hidden>↶ 되돌리기</button><button data-v3="close" class="v3-x">닫기</button></div>
     <div class="v3-cv" id="v3cv"><p class="v3-load">불러오는 중…</p></div>
     <div class="v3-sel" id="v3sel" hidden></div>
-    <p class="v3-tip">끌어서 옮기기 · 빈 곳 끌기 = 돌려 보기 · 오른쪽 끌기 = 밀어 보기 · 휠 = 확대 · 같은 곳 한 번 더 = 아래 것</p>`;
-  root.appendChild(ov);
+    <p class="v3-tip" id="v3tip"></p>`;
+  root.appendChild(ov); V3.edit = false; V3.ov = ov; v3Tip();
   ov.addEventListener('click', v3Click);
   V3.key = v3Key; window.addEventListener('keydown', V3.key, true);
   let T; try { T = await loadThree(); } catch(e){ const l = ov.querySelector('.v3-load'); if (l) l.textContent = '입체 화면을 불러오지 못했어요 · 인터넷 연결을 확인해 주세요'; return; }
@@ -1643,6 +1643,7 @@ async function open3D(){
   el.addEventListener('pointerdown', v3Down); el.addEventListener('pointermove', v3Move); el.addEventListener('pointerup', v3Up); el.addEventListener('pointercancel', () => { V3.pd = null; });
   el.addEventListener('wheel', e => { e.preventDefault(); const o = V3.orb; o.r = Math.max(80, Math.min(9000, o.r * Math.exp(e.deltaY * 0.0012))); v3Cam(); }, { passive: false });
   el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('dblclick', e => { const g = v3Ground(e); if (!g) return; const o = V3.orb; o.tx = g.x; o.tz = g.z; o.ty = 40; o.r = Math.min(o.r, 450); o.ph = Math.min(1.25, Math.max(o.ph, 0.95)); v3Press(''); v3Cam(); });   // 63m판: 두 번 누른 곳으로 다가가기
   V3.ro = new ResizeObserver(v3Resize); V3.ro.observe(cv);
   v3Build(); v3View('iso'); v3Resize();
 }
@@ -1727,6 +1728,12 @@ function v3Panel(){
     ${st.length > 1 ? `<div class="v3-st"><span>겹친 것 · 위에서부터</span>${st.map((o, i) => `<button data-v3s="${o.id}" aria-pressed="${o.id === it.id}">${tico(o.k, 14)}${esc(K[o.k].name)}<i>${i === 0 ? '맨 위' : i === st.length - 1 ? '맨 아래' : '가운데'}</i></button>`).join('')}</div>` : ''}`;
   el.hidden = false;
 }
+/* 63m판: [✎ 수정하기]를 안 누르면 둘러보기만 — 어디를 끌어도 돌려 보기 */
+const V3TIP = { view: '끌기 = 돌려 보기 · 오른쪽 끌기 = 밀어 보기 · 휠 = 확대 · 두 번 누르기 = 그곳으로 · 키보드 W A S D 움직이기 · Q E 돌리기', edit: '수정 중 · 끌어서 옮기기 · 빈 곳 끌기 = 돌려 보기 · 같은 곳 한 번 더 = 아래 것 · Esc = 수정 끝' };
+function v3Tip(){ const t = V3.ov && V3.ov.querySelector('#v3tip'); if (t) t.textContent = V3TIP[V3.edit ? 'edit' : 'view']; }
+function v3Edit(on){ V3.edit = !!on; const b = V3.ov.querySelector('[data-v3="edit"]'); if (b){ b.setAttribute('aria-pressed', V3.edit); b.textContent = V3.edit ? '✓ 수정 끝' : '✎ 수정하기'; }
+  const u = V3.ov.querySelector('[data-v3="undo"]'); if (u) u.hidden = !V3.edit; V3.ov.classList.toggle('editing', V3.edit); if (!V3.edit) S.sel = null; v3Tip(); if (V3.T){ v3Mark(); v3Panel(); v3Draw(); } }
+function v3Walk(dx, dz, dth, dr){ const o = V3.orb, k = o.r * 0.06; o.tx += (Math.cos(o.th) * dx + Math.sin(o.th) * dz) * k; o.tz += (-Math.sin(o.th) * dx + Math.cos(o.th) * dz) * k; o.th += dth; o.r = Math.max(80, Math.min(9000, o.r * (dr || 1))); v3Press(''); v3Cam(); }
 function v3Select(id){ S.sel = id || null; v3Mark(); v3Panel(); v3Draw(); }
 function v3Changed(){ markDirty(); v3Build(); }
 function v3Act(k){
@@ -1744,6 +1751,7 @@ function v3Click(e){
   const s = e.target.closest('[data-v3s]'); if (s) return v3Select(s.dataset.v3s);
   const b = e.target.closest('[data-v3]'); if (!b) return; const k = b.dataset.v3;
   if (k === 'close') return close3D();
+  if (k === 'edit') return v3Edit(!V3.edit);
   if (k === 'iso' || k === 'top' || k === 'eye') return v3View(k);
   if (k === 'undo'){ undo(); if (S.v3 && V3.T) v3Build(); return; }
   v3Act(k);
@@ -1751,7 +1759,22 @@ function v3Click(e){
 function v3Key(e){
   if (!S.v3) return;
   const k = e.key; let done = true;
-  if (k === 'Escape'){ if (S.sel) v3Select(null); else close3D(); }
+  if (!V3.edit){
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const c = e.code;
+    if (k === 'Escape') close3D();
+    else if (c === 'KeyW' || k === 'ArrowUp') v3Walk(0, -1, 0);
+    else if (c === 'KeyS' || k === 'ArrowDown') v3Walk(0, 1, 0);
+    else if (c === 'KeyA' || k === 'ArrowLeft') v3Walk(-1, 0, 0);
+    else if (c === 'KeyD' || k === 'ArrowRight') v3Walk(1, 0, 0);
+    else if (c === 'KeyQ') v3Walk(0, 0, 0.08);
+    else if (c === 'KeyE') v3Walk(0, 0, -0.08);
+    else if (k === '+' || k === '=') v3Walk(0, 0, 0, 0.85);
+    else if (k === '-' || k === '_') v3Walk(0, 0, 0, 1.18);
+    else return;
+    e.preventDefault(); e.stopPropagation(); return;
+  }
+  if (k === 'Escape'){ if (S.sel) v3Select(null); else v3Edit(false); }
   else if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ'){ undo(); if (S.v3 && V3.T) v3Build(); }
   else if (e.metaKey || e.ctrlKey || e.altKey) done = false;
   else if (k === 'Delete' || k === 'Backspace') v3Act('del');
@@ -1765,7 +1788,7 @@ function v3Hits(e){ V3.ray.setFromCamera(v3Ndc(e), V3.cam); const out = []; V3.r
 function v3Ground(e){ V3.ray.setFromCamera(v3Ndc(e), V3.cam); const p = new V3.T.Vector3(); return V3.ray.ray.intersectPlane(V3.gp, p) ? p : null; }
 function v3Down(e){
   if (!V3.rd) return; try { V3.rd.domElement.setPointerCapture(e.pointerId); } catch(_){}
-  const ids = e.button === 0 && !e.shiftKey ? v3Hits(e) : [];
+  const ids = V3.edit && e.button === 0 && !e.shiftKey ? v3Hits(e) : [];
   V3.pd = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, pan: e.button === 2 || e.shiftKey, ids, cand: ids.includes(S.sel) ? S.sel : ids[0], moved: false, drag: null };
 }
 function v3Move(e){
@@ -1784,7 +1807,7 @@ function v3Move(e){
 function v3Up(){
   const p = V3.pd; V3.pd = null; if (!p || !V3.rd) return; V3.rd.domElement.style.cursor = '';
   if (p.drag){ markDirty(); v3Build(); return; }
-  if (p.moved) return;
+  if (p.moved || !V3.edit) return;
   if (!p.ids.length) return v3Select(null);
   const i = p.ids.indexOf(S.sel); v3Select(i >= 0 ? p.ids[(i + 1) % p.ids.length] : p.ids[0]);   // 같은 곳을 한 번 더 누르면 아래 것
 }
@@ -1995,7 +2018,7 @@ svg .hold.drop{stroke:var(--plhi)!important;stroke-width:8!important;fill:color-
 .v3 button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:7px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
 .v3 button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}.v3-vw{display:inline-flex;gap:4px}
 .v3 .v3-x{background:var(--ink);color:var(--bg);border-color:var(--ink)}.v3 button.red{color:#b3402f}
-.v3-cv{flex:1;position:relative;min-height:0;overflow:hidden}.v3-cv canvas{display:block;width:100%;height:100%;cursor:grab}
+.v3-cv{flex:1;position:relative;min-height:0;overflow:hidden}.v3-cv canvas{display:block;width:100%;height:100%;cursor:grab}.v3-cv canvas:active{cursor:grabbing}.v3.editing .v3-cv canvas{cursor:default}.v3 .v3-ed{font-weight:700}.v3.editing .v3-top{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
 .v3-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);margin:0}
 .v3-sel{position:absolute;left:16px;bottom:44px;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(20,30,25,.18);padding:12px 14px;display:flex;flex-direction:column;gap:9px;max-width:440px}.v3-sel[hidden]{display:none}
 .v3-s1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.v3-s1 span{font-size:12px;color:var(--muted)}.v3-b{display:flex;gap:6px;flex-wrap:wrap}
