@@ -58,6 +58,7 @@ const K = {
   cloth: { name: '천', w: 180, h: 6, hint: '지난번에 쓴 길이로 놓여요 · 길이 직접' },   // 62l판
   light: { name: '조명', w: 60, h: 60, hint: '비추는 곳 · 28개 한정 · 우리만 봐요' },   // 63g판: 안내 화면 · 리플렛엔 안 보여요
   rail:  { name: '전구 레일', w: 105, h: 6, fixed: true, hint: '길이 105 cm · 24개 한정 · 우리만 봐요' },   // 63h판: 안내 화면 · 리플렛엔 안 보여요
+  cone:  { name: '원뿔', w: 60, h: 60, holds: true, hint: '원뿔 받침 · 지름 · 높이 직접 · 작품도 올려요' },   // 63n판: 높이 z · 윗면 지름 tp (cm)
   custom: { name: '직접 넣기', w: 120, h: 80, holds: true, hint: '거울 · 포토존처럼 이름을 직접 · 작품도 올려요' },   // 62m판
   tv:    { name: 'TV', w: 120, h: 10, hint: '포스터를 보여 주는 TV · 지도에 표시만' },
   door:  { name: '입구', w: 120, h: 20 },
@@ -80,7 +81,7 @@ function clothLen(){
 function setClothLen(it){ if (!it || it.k !== 'cloth') return; const v = Math.round(Math.max(it.w, it.h)); if (v < 20) return; S.clothLen = v; try { localStorage.setItem(CLOTH_LS, String(v)); } catch(_){} }
 const dimOf = k => k === 'cloth' ? { w: clothLen(), h: K.cloth.h } : { w: K[k].w, h: K[k].h };
 /* 63i판: 겹친 것 — 입간판 위에 천을 씌우는 식으로 위 · 아래 순서를 보며 고르기 */
-const RANK = { wall: 1, cloth: 2, rail: 3, tv: 4, stand: 5, table: 5, hang: 5, floor: 5, custom: 5, light: 7 };
+const RANK = { wall: 1, cloth: 2, rail: 3, tv: 4, cone: 5, stand: 5, table: 5, hang: 5, floor: 5, custom: 5, light: 7 };
 function bbox(it){
   if (!it.r) return { x0: it.x, y0: it.y, x1: it.x + it.w, y1: it.y + it.h };
   const a = it.r * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), cx = it.x + it.w / 2, cy = it.y + it.h / 2, hw = (it.w * c + it.h * sn) / 2, hh = (it.w * sn + it.h * c) / 2;
@@ -298,6 +299,8 @@ function mapSVG(D, o){
   layer('text').forEach(it => { s += `<text data-g="${it.id}" x="${cx(it)}" y="${cy(it) + it.h * 0.22}" text-anchor="middle" class="tx" font-size="${it.h * 0.62}"${RT(it)}>${esc(it.lab || '글씨')}</text>`; });
   items.filter(it => HOLDS(it.k) && it.k !== 'custom').forEach(it => {
     const n = numOf(D, it.id), has = it.ws && it.ws.length;
+    if (it.k === 'cone'){ const tr = Math.max(0, Math.min(1, (it.tp || 0) / (it.w || 1)));   // 63n판: 원뿔 = 바깥 동그라미 + 윗면
+      s += `<ellipse data-g="${it.id}" cx="${cx(it)}" cy="${cy(it)}" rx="${it.w / 2}" ry="${it.h / 2}" class="hold cone${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"${RT(it)}/><ellipse cx="${cx(it)}" cy="${cy(it)}" rx="${Math.max(it.w / 2 * tr, BR * 0.12)}" ry="${Math.max(it.h / 2 * tr, BR * 0.12)}" class="cone-top" stroke-width="${sw}"/>`; return; }
     if (it.k === 'floor'){ s += `<ellipse data-g="${it.id}" cx="${cx(it)}" cy="${cy(it)}" rx="${it.w / 2}" ry="${it.h / 2}" class="hold floor${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"${RT(it)}/>`; if (!has) s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${BR * 0.13}" class="fdot"/>`; return; }   // 62n판: 바닥 자리 = 점선 동그라미
     s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * (it.k === 'hang' ? 0.5 : 0.08)}" class="hold${it.k === 'hang' ? ' hang' : it.k === 'floor' ? ' floor' : ''}${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"${RT(it)}/>`;
     if (!n && o.editor) s += `<text x="${cx(it)}" y="${cy(it) + BR * 0.3}" text-anchor="middle" class="empty" font-size="${BR * 0.8}">+</text>`;
@@ -609,6 +612,7 @@ const TICO = {
   stand: '<rect x="5" y="5" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
   table: '<rect x="2" y="8" width="18" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>',
   hang: '<rect x="2" y="9" width="18" height="4" rx="2" fill="currentColor"/>',
+  cone: '<path d="M11 3.5 5 17.5h12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="11" cy="17.5" rx="6" ry="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/>',
   custom: '<path d="M11 4l1.9 4.1 4.4.5-3.3 3 .9 4.4L11 13.8 7.1 16l.9-4.4-3.3-3 4.4-.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
   cloth: '<path d="M3 5h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 6v11c1.4-1 2.8-1 4.2 0s2.8 1 4.2 0 2.8-1 4.2 0V6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
   wall: '<rect x="7" y="3" width="8" height="13" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 19l3-3M16 19l-3-3" stroke="currentColor" stroke-width="1.8"/>',
@@ -620,7 +624,7 @@ const TICO = {
   tv: '<rect x="2" y="5" width="18" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 19h6M11 16v3" stroke="currentColor" stroke-width="1.8"/>',
   row: '<rect x="2" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/>' };
 const tico = (k, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 22 22" aria-hidden="true">${TICO[k]}</svg>`;
-const MAIN_T = ['stand', 'table', 'hang', 'floor'], DECO_T = ['wall', 'cloth', 'light', 'rail', 'tv', 'door', 'exit', 'text', 'zone', 'custom'];
+const MAIN_T = ['stand', 'table', 'hang', 'floor'], DECO_T = ['wall', 'cloth', 'light', 'rail', 'tv', 'door', 'exit', 'text', 'zone', 'custom', 'cone'];
 const SIZE_TXT = { stand: '39.5 × 39.5 cm', wall: '가로 91 cm', rail: '길이 105 cm' };
 function tabMap(){
   const D = S.D, M = D.map;
@@ -680,6 +684,7 @@ function drawTb(){
     const num = (f, v) => `<input class="tb-n" type="number" inputmode="numeric" min="10" max="5000" step="10" data-it="${f}" value="${v}" aria-label="${f === 'w' ? '가로' : '세로'} cm">`;
     const long = it.w >= it.h ? 'w' : 'h';
     const size = K[it.k].fixed ? `<span class="tb-t">${SIZE_TXT[it.k] || ''} · 고정</span>`
+      : it.k === 'cone' ? `<span class="tb-t">지름 ${num('w', it.w)} cm</span>`
       : it.k === 'hang' ? `<span class="tb-t">길이 ${num(long, it[long])} cm</span>`
       : it.k === 'door' || it.k === 'exit' || it.k === 'tv' ? `<span class="tb-t">너비 ${num(long, it[long])} cm</span>`
       : `<span class="tb-t">가로 ${num('w', it.w)} × 세로 ${num('h', it.h)} cm</span>`;
@@ -747,7 +752,7 @@ function addItem(k, at, exact){
   const M = S.D.map, c = at || visibleCenter(), d = dimOf(k);
   let x = snap10(Math.max(0, Math.min(M.W - d.w, c.x - d.w / 2))), y = snap10(Math.max(0, Math.min(M.H - d.h, c.y - d.h / 2)));
   if (!exact) while (M.items.some(it => it.x === x && it.y === y)){ x += 20; y += 20; }
-  const it = { id: uid(), k, x, y, w: d.w, h: d.h, lab: '' }; if (HOLDS(k)) it.ws = [];
+  const it = { id: uid(), k, x, y, w: d.w, h: d.h, lab: '' }; if (HOLDS(k)) it.ws = []; if (k === 'cone'){ it.z = 120; it.tp = 20; }
   snap(); M.items.push(it); S.sel = it.id; markDirty(); drawMap(); drawSel(); drawOrder(); limitWarn(k);
   return it;
 }
@@ -778,13 +783,14 @@ function drawSel(){
   const it = S.sel && itemById(S.D, S.sel);
   if (!it || S.pick){ el.innerHTML = ''; return; }
   const n = numOf(S.D, it.id), holds = HOLDS(it.k);
-  const ph = { stand: '예: 창가 쪽', table: '예: 소품 테이블', hang: '예: 창문 쪽 벽', floor: '예: 입구 옆', tv: 'TV', door: '입구', exit: '출구', text: '예: 창문 쪽', zone: '예: 38기 작품', wall: '', cloth: '', light: '예: 집게 조명', custom: '예: 거울 · 포토존' }[it.k];
+  const ph = { stand: '예: 창가 쪽', table: '예: 소품 테이블', hang: '예: 창문 쪽 벽', floor: '예: 입구 옆', tv: 'TV', door: '입구', exit: '출구', text: '예: 창문 쪽', zone: '예: 38기 작품', wall: '', cloth: '', light: '예: 집게 조명', custom: '예: 거울 · 포토존', cone: '예: 입구 원뿔' }[it.k];
   el.innerHTML = `<div class="sub stack">
     <div class="row" style="align-items:flex-end;gap:12px">
       ${it.k !== 'wall' && it.k !== 'cloth' && it.k !== 'rail' ? `<div style="flex:1;min-width:160px"><label class="f">${esc(K[it.k].name)}${n ? ` · ${n}번` : ''} · ${it.k === 'text' ? '보일 글씨' : '이름 (선택)'}</label><input class="inp" id="sel-lab" data-it="lab" maxlength="40" value="${esc(it.lab)}" placeholder="${esc(ph)}"></div>` : `<b style="flex:1">${esc(K[it.k].name)}</b>`}
       <div class="nudge"><span class="f">조금씩 옮기기</span><div><button data-nx="-1" aria-label="왼쪽">←</button><button data-ny="-1" aria-label="위">↑</button><button data-ny="1" aria-label="아래">↓</button><button data-nx="1" aria-label="오른쪽">→</button></div></div>
     </div>
     ${(() => { const st = stackOf(it); return st.length > 1 ? `<div><label class="f">겹친 것 <span class="muted">· 위에서부터 · 누르면 그것만 골라요</span></label><div class="stk">${st.map((o, i) => `<button data-stk="${o.id}" aria-pressed="${o.id === it.id}">${tico(o.k, 15)}<b>${esc(K[o.k].name)}</b><i>${i === 0 ? '맨 위' : i === st.length - 1 ? '맨 아래' : '가운데'}</i></button>`).join('')}</div></div>` : ''; })()}
+    ${it.k === 'cone' ? `<div class="row" style="gap:12px"><div><label class="f">높이 (cm)</label><input class="inp n" type="number" min="10" max="400" step="5" data-it="z" value="${it.z || 120}"></div><div><label class="f">윗면 지름 (cm) <span class="muted">· 0이면 뾰족</span></label><input class="inp n" type="number" min="0" max="400" step="5" data-it="tp" value="${it.tp == null ? 20 : it.tp}"></div></div>` : ''}
     ${holds ? `<div><label class="f">올린 작품 <span class="muted">(${(it.ws || []).length}점 · 고르면 관람 순서에 들어가요)</span></label>${worksPicker(it)}</div>` : ''}
   </div>`;
 }
@@ -861,6 +867,7 @@ function onMove(e){
   const it = itemById(S.D, drag.id), M = S.D.map;
   if (drag.rs){
     if (it.k === 'hang' || it.k === 'door' || it.k === 'exit' || it.k === 'tv'){ if (it.w >= it.h) it.w = Math.max(30, snap10(drag.ow + dx)); else it.h = Math.max(30, snap10(drag.oh + dy)); }
+    else if (it.k === 'cone'){ it.w = it.h = Math.max(20, snap10(drag.ow + Math.max(dx, dy))); }
     else { it.w = Math.max(20, snap10(drag.ow + dx)); it.h = Math.max(20, snap10(drag.oh + dy)); }
     setClothLen(it);
     if (!drag.raf) drag.raf = requestAnimationFrame(() => { if (drag) drag.raf = 0; drawMap(); }); e.preventDefault(); return; }
@@ -1505,7 +1512,7 @@ function wire(){
     if (t.dataset.day !== undefined && t.dataset.k){ const x = S.D.inv.days[+t.dataset.day]; if (!x) return; x[t.dataset.k] = t.value; markDirty(); return; }
     if (t.dataset.ev){ S.D.inv.ev = S.D.inv.ev || { d: '', o: '', c: '', t: '발표회' }; S.D.inv.ev[t.dataset.ev] = t.value; markDirty(); return; }
     if (t.dataset.it){ const it = itemById(S.D, S.sel); if (!it) return; if (!S.typingSnap){ snap(); S.typingSnap = true; }
-      if (t.dataset.it === 'lab') it.lab = t.value.slice(0, 40); else { const v = Math.round(+t.value); if (v >= 5 && v <= 10000){ it[t.dataset.it] = v; setClothLen(it); } else return; }
+      if (t.dataset.it === 'lab') it.lab = t.value.slice(0, 40); else { const v = Math.round(+t.value); if (v >= (t.dataset.it === 'tp' ? 0 : 5) && v <= 10000){ it[t.dataset.it] = v; if (it.k === 'cone' && t.dataset.it === 'w') it.h = v; setClothLen(it); } else return; }
       markDirty(); drawMap(); if (t.dataset.it === 'lab') drawOrder(); return; }
     if (t.dataset.m){ S.mset[t.dataset.m] = +t.value; return; }
   });
@@ -1590,7 +1597,8 @@ const H3TXT = { wall: '높이 2 m', cloth: '높이 2 m', stand: '높이 89 cm', 
 const C3 = { stand: '#e8e2d6', table: '#d8c3a5', wall: '#cdd3cf', cloth: '#2b2f2c', rail: '#c99700', tv: '#1d211f', hang: '#bcd3c1', floor: '#cfd8d1', custom: '#ffe1b8', door: '#5d7d68', exit: '#9aa29e', zone: '#dde4dd', has: '#7fb08f' };
 const V3 = {};
 /* 63l판: 올린 작품의 오브제를 기획서 크기(mm → cm)대로 — 바닥 자리는 바닥에서, 전시대 89 · 테이블 70 cm 위에 */
-const BASE3 = { stand: 89, table: 70, floor: 1.2, custom: 120, hang: 110 };
+const BASE3 = { stand: 89, table: 70, floor: 1.2, custom: 120, hang: 110, cone: 120 };
+const base3 = it => it.k === 'cone' ? (it.z || 120) : BASE3[it.k];
 const WOOD3 = ['#b07a4f', '#8a5a35', '#c9a06e', '#6f4a2e', '#a3683b', '#d1b48a'];
 function v3Objs(it){
   const out = []; (it.ws || []).forEach((wid, wi) => { const w = S.works.find(x => x.id === wid); if (!w) return;
@@ -1607,13 +1615,14 @@ function v3Pack(objs, W, D){
 }
 function v3PutObjs(g, it){
   const objs = v3Objs(it); if (!objs.length || BASE3[it.k] == null) return;
-  const base = BASE3[it.k];
+  const base = base3(it);
   if (it.k === 'hang'){   // 벽에 걸어요: 긴 쪽으로 한 줄, 높이는 위로
     const long = it.w >= it.h, L = long ? it.w : it.h; let x = -objs.reduce((a, o) => a + o.w, 0) / 2 - (objs.length - 1) * 1.5;
     objs.forEach(o => { const m = v3Box(g, long ? o.w : o.d, o.h, long ? o.d : o.w, base, v3Mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, long ? x + o.w / 2 : 0, long ? 0 : x + o.w / 2); x += o.w + 3; });
     return;
   }
-  v3Pack(objs, it.w, it.h).out.forEach(p => v3Box(g, p.o.w, p.o.h, p.o.d, base, v3Mat(p.o.c, p.o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, p.x, p.z));
+  const pw = it.k === 'cone' ? Math.max(it.tp || 0, 10) : it.w, pd = it.k === 'cone' ? pw : it.h;
+  v3Pack(objs, pw, pd).out.forEach(p => v3Box(g, p.o.w, p.o.h, p.o.d, base, v3Mat(p.o.c, p.o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, p.x, p.z));
 }
 async function open3D(){
   if (!DESK3()) return toast('입체로 보기는 컴퓨터에서 열 수 있어요');
@@ -1622,11 +1631,11 @@ async function open3D(){
   const ov = document.createElement('div'); ov.className = 'v3'; ov.id = 'v3';
   ov.innerHTML = `<div class="v3-top"><b>입체로 보기</b><span class="v3-h">입간판 · 천 2 m · 전시대 89 cm · 긴 테이블 70 cm · 전구 레일은 입간판 위</span><span class="sp"></span>
     <div class="v3-vw"><button data-v3="iso" aria-pressed="true">비스듬히</button><button data-v3="top" aria-pressed="false">위에서</button><button data-v3="eye" aria-pressed="false">입구에서</button></div>
-    <button data-v3="edit" aria-pressed="false" class="v3-ed">✎ 수정하기</button><button data-v3="undo" title="Cmd/Ctrl + Z" hidden>↶ 되돌리기</button><button data-v3="close" class="v3-x">닫기</button></div>
+    <button data-v3="works" aria-pressed="true" title="올린 작품 보이기 · 숨기기">작품 보이기</button><button data-v3="edit" aria-pressed="false" class="v3-ed">✎ 수정하기</button><button data-v3="undo" title="Cmd/Ctrl + Z" hidden>↶ 되돌리기</button><button data-v3="close" class="v3-x">닫기</button></div>
     <div class="v3-cv" id="v3cv"><p class="v3-load">불러오는 중…</p></div>
     <div class="v3-sel" id="v3sel" hidden></div>
     <p class="v3-tip" id="v3tip"></p>`;
-  root.appendChild(ov); V3.edit = false; V3.ov = ov; v3Tip();
+  root.appendChild(ov); V3.edit = false; V3.works = true; V3.ov = ov; v3Tip();
   ov.addEventListener('click', v3Click);
   V3.key = v3Key; window.addEventListener('keydown', V3.key, true);
   let T; try { T = await loadThree(); } catch(e){ const l = ov.querySelector('.v3-load'); if (l) l.textContent = '입체 화면을 불러오지 못했어요 · 인터넷 연결을 확인해 주세요'; return; }
@@ -1694,6 +1703,8 @@ function v3Build(){
       case 'table': { const tm = v3Mat(C3.table); v3Box(g, w, 4, d, 66, tm, id); const lx = w / 2 - 6, lz = d / 2 - 6; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => v3Box(g, 4, 66, 4, 0, tm, id, a * lx, b * lz)); if (has) v3Box(g, w - 4, 0.8, d - 4, 70, v3Mat(C3.has), id); break; }
       case 'floor': { const m = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, 1.2, 40), v3Mat(has ? C3.has : C3.floor)); m.scale.z = d / w; m.position.y = 0.6; m.userData.id = id; V3.pick.push(m); g.add(m); break; }
       case 'hang': v3Box(g, w, 60, Math.max(d, 2), 110, v3Mat(has ? C3.has : C3.hang), id); break;
+      case 'cone': { const z = it.z || 120, m = new T.Mesh(new T.CylinderGeometry(Math.max(it.tp || 0, 0.01) / 2, w / 2, z, 48), v3Mat(C3.stand)); m.scale.z = d / w; m.position.y = z / 2; m.userData.id = id; V3.pick.push(m); g.add(m);
+        if (has && (it.tp || 0) >= 2){ const c = new T.Mesh(new T.CylinderGeometry(it.tp / 2 + 0.3, it.tp / 2 + 0.3, 1.2, 40), v3Mat(C3.has)); c.position.y = z; c.userData.id = id; V3.pick.push(c); g.add(c); } break; }
       case 'custom': v3Box(g, w, 120, d, 0, v3Mat(C3.custom, { transparent: true, opacity: 0.9 }), id); if (has) v3Box(g, w + 0.6, 1.2, d + 0.6, 120, v3Mat(C3.has), id); break;
       case 'wall': v3Box(g, w, 200, d, 0, v3Mat(C3.wall), id); break;
       case 'cloth': v3Box(g, w + 2, 201, d + 6, 0, v3Mat(C3.cloth, { roughness: 1 }), id); break;   // 입간판 위에 씌워요
@@ -1707,7 +1718,7 @@ function v3Build(){
       case 'door': case 'exit': v3Box(g, w, 1, d, 0, v3Mat(C3[it.k]), id); break;
       case 'zone': v3Box(g, w, 0.4, d, 0, v3Mat(C3.zone, { transparent: true, opacity: 0.55 })); break;
     }
-    if (has) v3PutObjs(g, it);
+    if (has && V3.works !== false) v3PutObjs(g, it);
     V3.world.add(g); V3.groups[id] = g;
   });
   v3Mark(); v3Panel(); v3Draw();
@@ -1721,10 +1732,10 @@ function v3Panel(){
   const el = V3.ov && V3.ov.querySelector('#v3sel'); if (!el) return;
   const it = S.sel && itemById(S.D, S.sel); if (!it){ el.hidden = true; el.innerHTML = ''; return; }
   const canRot = it.k !== 'stand' && it.k !== 'light', canTilt = !['door', 'exit', 'hang', 'light'].includes(it.k), st = stackOf(it);
-  el.innerHTML = `<div class="v3-s1">${tico(it.k, 16)}<b>${esc(K[it.k].name)}${it.lab ? ' · ' + esc(it.lab) : ''}</b><span>${Math.round(it.w)} × ${Math.round(it.h)} cm${H3TXT[it.k] ? ' · ' + H3TXT[it.k] : ''}</span></div>
+  el.innerHTML = `<div class="v3-s1">${tico(it.k, 16)}<b>${esc(K[it.k].name)}${it.lab ? ' · ' + esc(it.lab) : ''}</b><span>${it.k === 'cone' ? `지름 ${Math.round(it.w)} cm · 높이 ${it.z || 120} cm · 윗면 ${it.tp == null ? 20 : it.tp} cm` : `${Math.round(it.w)} × ${Math.round(it.h)} cm${H3TXT[it.k] ? ' · ' + H3TXT[it.k] : ''}`}</span></div>
     <div class="v3-b">${canRot ? '<button data-v3="rot" title="R 키">↻ 돌리기</button>' : ''}${canTilt ? '<button data-v3="tilt" title="Shift + R">⟳ 기울이기</button>' : ''}<button data-v3="dup">복사</button><button data-v3="del" class="red">지우기</button></div>
-    ${(() => { if (!HOLDS(it.k) || !(it.ws || []).length) return ''; const os = v3Objs(it), hi = Math.max(...os.map(o => o.h)), over = it.k !== 'hang' && v3Pack(os, it.w, it.h).over, guess = os.some(o => o.guess);
-      return `<div class="v3-wk">${(it.ws || []).map(id => S.works.find(w => w.id === id)).filter(Boolean).map(w => `<span>${esc(w.t || '(제목 없음)')}</span>`).join('')}<i>오브제 ${os.length}개 · 제일 높은 것 ${r1(hi)} cm${BASE3[it.k] >= 2 ? ` · 바닥에서 맨 위까지 ${r1(BASE3[it.k] + hi)} cm` : ''}</i>${over ? '<b>⚠ 자리보다 넓어요</b>' : ''}${guess ? '<i>흐린 것 = 크기 안 적힘 (10 cm로)</i>' : ''}</div>`; })()}
+    ${(() => { if (!HOLDS(it.k) || !(it.ws || []).length) return ''; const os = v3Objs(it), hi = Math.max(...os.map(o => o.h)), over = it.k !== 'hang' && (it.k === 'cone' ? v3Pack(os, Math.max(it.tp || 0, 10), Math.max(it.tp || 0, 10)) : v3Pack(os, it.w, it.h)).over, guess = os.some(o => o.guess);
+      return `<div class="v3-wk">${(it.ws || []).map(id => S.works.find(w => w.id === id)).filter(Boolean).map(w => `<span>${esc(w.t || '(제목 없음)')}</span>`).join('')}<i>오브제 ${os.length}개 · 제일 높은 것 ${r1(hi)} cm${base3(it) >= 2 ? ` · 바닥에서 맨 위까지 ${r1(base3(it) + hi)} cm` : ''}</i>${over ? `<b>⚠ ${it.k === 'cone' ? '윗면' : '자리'}보다 넓어요</b>` : ''}${guess ? '<i>흐린 것 = 크기 안 적힘 (10 cm로)</i>' : ''}</div>`; })()}
     ${st.length > 1 ? `<div class="v3-st"><span>겹친 것 · 위에서부터</span>${st.map((o, i) => `<button data-v3s="${o.id}" aria-pressed="${o.id === it.id}">${tico(o.k, 14)}${esc(K[o.k].name)}<i>${i === 0 ? '맨 위' : i === st.length - 1 ? '맨 아래' : '가운데'}</i></button>`).join('')}</div>` : ''}`;
   el.hidden = false;
 }
@@ -1752,6 +1763,7 @@ function v3Click(e){
   const b = e.target.closest('[data-v3]'); if (!b) return; const k = b.dataset.v3;
   if (k === 'close') return close3D();
   if (k === 'edit') return v3Edit(!V3.edit);
+  if (k === 'works'){ V3.works = V3.works === false; b.setAttribute('aria-pressed', V3.works); b.textContent = V3.works ? '작품 보이기' : '작품 숨김'; if (V3.T) v3Build(); return; }
   if (k === 'iso' || k === 'top' || k === 'eye') return v3View(k);
   if (k === 'undo'){ undo(); if (S.v3 && V3.T) v3Build(); return; }
   v3Act(k);
@@ -1926,7 +1938,7 @@ svg .zl{fill:var(--muted);font-weight:600}
 svg .wall{fill:#a9b0ac}svg .lgt{fill:#ffd54a;fill-opacity:.22;stroke:#e0a400}svg .lgd{fill:#ffc21a;stroke:#fff}svg .lgl{fill:#9a7000;font-weight:700;font-family:sans-serif}svg .rail{fill:#c99700}
 svg .cloth{fill:var(--ink)}
 svg .cust{fill:#fff0da;stroke:none}svg .cust.focus{stroke:var(--plhi);stroke-width:6px;vector-effect:non-scaling-stroke}svg .cust.drop{stroke:var(--plhi)!important;stroke-width:8px!important;vector-effect:non-scaling-stroke}svg .cl{fill:#a0601a;font-weight:800;font-family:inherit}svg .cic{fill:none;stroke:#a0601a;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-svg .fdot{fill:#a9b5ae}
+svg .fdot{fill:#a9b5ae}svg .cone-top{fill:none;stroke:var(--dim);pointer-events:none}svg .hold.cone.has+.cone-top{stroke:var(--ink)}
 svg .door{fill:var(--accent)}svg .door.exit{fill:color-mix(in srgb,var(--ink) 38%,var(--bg))}
 svg .dl{fill:var(--ink);font-weight:700}
 svg .tx{fill:var(--muted);font-weight:500}
