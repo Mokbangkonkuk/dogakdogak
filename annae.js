@@ -58,7 +58,7 @@ const K = {
   cloth: { name: '천', w: 180, h: 6, hint: '지난번에 쓴 길이로 놓여요 · 길이 직접' },   // 62l판
   light: { name: '조명', w: 60, h: 60, hint: '비추는 곳 · 28개 한정 · 우리만 봐요' },   // 63g판: 안내 화면 · 리플렛엔 안 보여요
   rail:  { name: '전구 레일', w: 105, h: 6, fixed: true, hint: '길이 105 cm · 24개 한정 · 우리만 봐요' },   // 63h판: 안내 화면 · 리플렛엔 안 보여요
-  cone:  { name: '원뿔', w: 60, h: 60, holds: true, hint: '원뿔 받침 · 지름 · 높이 직접 · 작품도 올려요' },   // 63n판: 높이 z · 윗면 지름 tp (cm)
+  cone:  { name: '크리스마스 트리', w: 100, h: 100, holds: true, hint: '높이 직접 (처음 180 cm) · 작품도 올려요' },   // 63o판: 원뿔 → 크리스마스 트리 (서버 kind는 cone 그대로 · 높이 z cm)
   custom: { name: '직접 넣기', w: 120, h: 80, holds: true, hint: '거울 · 포토존처럼 이름을 직접 · 작품도 올려요' },   // 62m판
   tv:    { name: 'TV', w: 120, h: 10, hint: '포스터를 보여 주는 TV · 지도에 표시만' },
   door:  { name: '입구', w: 120, h: 20 },
@@ -612,7 +612,7 @@ const TICO = {
   stand: '<rect x="5" y="5" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
   table: '<rect x="2" y="8" width="18" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>',
   hang: '<rect x="2" y="9" width="18" height="4" rx="2" fill="currentColor"/>',
-  cone: '<path d="M11 3.5 5 17.5h12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="11" cy="17.5" rx="6" ry="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+  cone: '<path d="M11 2.5 6.5 9h2.5L5.5 14h3L5 18.5h12L13.5 14h3L13 9h2.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M11 18.5v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   custom: '<path d="M11 4l1.9 4.1 4.4.5-3.3 3 .9 4.4L11 13.8 7.1 16l.9-4.4-3.3-3 4.4-.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
   cloth: '<path d="M3 5h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 6v11c1.4-1 2.8-1 4.2 0s2.8 1 4.2 0 2.8-1 4.2 0V6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
   wall: '<rect x="7" y="3" width="8" height="13" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 19l3-3M16 19l-3-3" stroke="currentColor" stroke-width="1.8"/>',
@@ -752,7 +752,7 @@ function addItem(k, at, exact){
   const M = S.D.map, c = at || visibleCenter(), d = dimOf(k);
   let x = snap10(Math.max(0, Math.min(M.W - d.w, c.x - d.w / 2))), y = snap10(Math.max(0, Math.min(M.H - d.h, c.y - d.h / 2)));
   if (!exact) while (M.items.some(it => it.x === x && it.y === y)){ x += 20; y += 20; }
-  const it = { id: uid(), k, x, y, w: d.w, h: d.h, lab: '' }; if (HOLDS(k)) it.ws = []; if (k === 'cone'){ it.z = 120; it.tp = 20; }
+  const it = { id: uid(), k, x, y, w: d.w, h: d.h, lab: '' }; if (HOLDS(k)) it.ws = []; if (k === 'cone'){ it.z = 180; it.tp = 0; }
   snap(); M.items.push(it); S.sel = it.id; markDirty(); drawMap(); drawSel(); drawOrder(); limitWarn(k);
   return it;
 }
@@ -783,14 +783,14 @@ function drawSel(){
   const it = S.sel && itemById(S.D, S.sel);
   if (!it || S.pick){ el.innerHTML = ''; return; }
   const n = numOf(S.D, it.id), holds = HOLDS(it.k);
-  const ph = { stand: '예: 창가 쪽', table: '예: 소품 테이블', hang: '예: 창문 쪽 벽', floor: '예: 입구 옆', tv: 'TV', door: '입구', exit: '출구', text: '예: 창문 쪽', zone: '예: 38기 작품', wall: '', cloth: '', light: '예: 집게 조명', custom: '예: 거울 · 포토존', cone: '예: 입구 원뿔' }[it.k];
+  const ph = { stand: '예: 창가 쪽', table: '예: 소품 테이블', hang: '예: 창문 쪽 벽', floor: '예: 입구 옆', tv: 'TV', door: '입구', exit: '출구', text: '예: 창문 쪽', zone: '예: 38기 작품', wall: '', cloth: '', light: '예: 집게 조명', custom: '예: 거울 · 포토존', cone: '예: 입구 트리' }[it.k];
   el.innerHTML = `<div class="sub stack">
     <div class="row" style="align-items:flex-end;gap:12px">
       ${it.k !== 'wall' && it.k !== 'cloth' && it.k !== 'rail' ? `<div style="flex:1;min-width:160px"><label class="f">${esc(K[it.k].name)}${n ? ` · ${n}번` : ''} · ${it.k === 'text' ? '보일 글씨' : '이름 (선택)'}</label><input class="inp" id="sel-lab" data-it="lab" maxlength="40" value="${esc(it.lab)}" placeholder="${esc(ph)}"></div>` : `<b style="flex:1">${esc(K[it.k].name)}</b>`}
       <div class="nudge"><span class="f">조금씩 옮기기</span><div><button data-nx="-1" aria-label="왼쪽">←</button><button data-ny="-1" aria-label="위">↑</button><button data-ny="1" aria-label="아래">↓</button><button data-nx="1" aria-label="오른쪽">→</button></div></div>
     </div>
     ${(() => { const st = stackOf(it); return st.length > 1 ? `<div><label class="f">겹친 것 <span class="muted">· 위에서부터 · 누르면 그것만 골라요</span></label><div class="stk">${st.map((o, i) => `<button data-stk="${o.id}" aria-pressed="${o.id === it.id}">${tico(o.k, 15)}<b>${esc(K[o.k].name)}</b><i>${i === 0 ? '맨 위' : i === st.length - 1 ? '맨 아래' : '가운데'}</i></button>`).join('')}</div></div>` : ''; })()}
-    ${it.k === 'cone' ? `<div class="row" style="gap:12px"><div><label class="f">높이 (cm)</label><input class="inp n" type="number" min="10" max="400" step="5" data-it="z" value="${it.z || 120}"></div><div><label class="f">윗면 지름 (cm) <span class="muted">· 0이면 뾰족</span></label><input class="inp n" type="number" min="0" max="400" step="5" data-it="tp" value="${it.tp == null ? 20 : it.tp}"></div></div>` : ''}
+    ${it.k === 'cone' ? `<div class="row" style="gap:12px"><div><label class="f">높이 (cm)</label><input class="inp n" type="number" min="10" max="400" step="5" data-it="z" value="${it.z || 180}"></div></div>` : ''}
     ${holds ? `<div><label class="f">올린 작품 <span class="muted">(${(it.ws || []).length}점 · 고르면 관람 순서에 들어가요)</span></label>${worksPicker(it)}</div>` : ''}
   </div>`;
 }
@@ -1616,6 +1616,14 @@ function v3Pack(objs, W, D){
 function v3PutObjs(g, it){
   const objs = v3Objs(it); if (!objs.length || BASE3[it.k] == null) return;
   const base = base3(it);
+  if (it.k === 'cone'){   // 63o판: 트리 — 30 cm 안쪽 작은 오브제는 트리에 걸고, 큰 건 트리 아래 바닥에 빙 둘러요
+    const z = it.z || 180, R = it.w / 2, b0 = Math.min(25, z * 0.15) * 0.6, small = objs.filter(o => Math.max(o.w, o.d, o.h) <= 30), big = objs.filter(o => Math.max(o.w, o.d, o.h) > 30);
+    small.forEach((o, i) => { const t = (i + 0.5) / small.length, y = b0 + 15 + (z - b0 - 40) * t, rr = R * (1 - (y - b0) / (z - b0)) * 0.9 + 3, a = i * 2.4;
+      v3Box(g, o.w, o.h, o.d, y - o.h / 2, v3Mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, Math.cos(a) * rr, Math.sin(a) * rr * (it.h / it.w)); });
+    big.forEach((o, i) => { const a = i / big.length * Math.PI * 2 + 0.4, rr = R + Math.max(o.w, o.d) / 2 + 4;
+      v3Box(g, o.w, o.h, o.d, 0, v3Mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, Math.cos(a) * rr, Math.sin(a) * rr); });
+    return;
+  }
   if (it.k === 'hang'){   // 벽에 걸어요: 긴 쪽으로 한 줄, 높이는 위로
     const long = it.w >= it.h, L = long ? it.w : it.h; let x = -objs.reduce((a, o) => a + o.w, 0) / 2 - (objs.length - 1) * 1.5;
     objs.forEach(o => { const m = v3Box(g, long ? o.w : o.d, o.h, long ? o.d : o.w, base, v3Mat(o.c, o.guess ? { transparent: true, opacity: 0.55 } : {}), it.id, long ? x + o.w / 2 : 0, long ? 0 : x + o.w / 2); x += o.w + 3; });
@@ -1703,8 +1711,13 @@ function v3Build(){
       case 'table': { const tm = v3Mat(C3.table); v3Box(g, w, 4, d, 66, tm, id); const lx = w / 2 - 6, lz = d / 2 - 6; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => v3Box(g, 4, 66, 4, 0, tm, id, a * lx, b * lz)); if (has) v3Box(g, w - 4, 0.8, d - 4, 70, v3Mat(C3.has), id); break; }
       case 'floor': { const m = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, 1.2, 40), v3Mat(has ? C3.has : C3.floor)); m.scale.z = d / w; m.position.y = 0.6; m.userData.id = id; V3.pick.push(m); g.add(m); break; }
       case 'hang': v3Box(g, w, 60, Math.max(d, 2), 110, v3Mat(has ? C3.has : C3.hang), id); break;
-      case 'cone': { const z = it.z || 120, m = new T.Mesh(new T.CylinderGeometry(Math.max(it.tp || 0, 0.01) / 2, w / 2, z, 48), v3Mat(C3.stand)); m.scale.z = d / w; m.position.y = z / 2; m.userData.id = id; V3.pick.push(m); g.add(m);
-        if (has && (it.tp || 0) >= 2){ const c = new T.Mesh(new T.CylinderGeometry(it.tp / 2 + 0.3, it.tp / 2 + 0.3, 1.2, 40), v3Mat(C3.has)); c.position.y = z; c.userData.id = id; V3.pick.push(c); g.add(c); } break; }
+      case 'cone': { const z = it.z || 180, R = w / 2, green = v3Mat('#2f6b45', { roughness: 0.95 }), sx = d / w;   // 63o판: 크리스마스 트리 = 줄기 + 잎 3단 + 별
+        const tr = new T.Mesh(new T.CylinderGeometry(5, 6, Math.min(25, z * 0.15), 12), v3Mat('#6f4a2e')); tr.position.y = Math.min(25, z * 0.15) / 2; tr.userData.id = id; V3.pick.push(tr); g.add(tr);
+        const b0 = Math.min(25, z * 0.15) * 0.6, span = z - b0;
+        [[0, 0.55, 1], [0.3, 0.8, 0.78], [0.58, 1, 0.55]].forEach(([a, c, rk]) => { const h0 = b0 + span * a, h1 = b0 + span * c, m = new T.Mesh(new T.ConeGeometry(R * rk, h1 - h0, 28), green); m.scale.z = sx; m.position.y = (h0 + h1) / 2; m.userData.id = id; V3.pick.push(m); g.add(m); });
+        const st = new T.Mesh(new T.OctahedronGeometry(7), v3Mat('#ffc21a', { emissive: '#ffc21a', emissiveIntensity: 0.7 })); st.position.y = z + 4; g.add(st);
+        if (has) { const ring = new T.Mesh(new T.CylinderGeometry(R + 2, R + 2, 1, 40), v3Mat(C3.has)); ring.scale.z = sx; ring.position.y = 0.5; ring.userData.id = id; V3.pick.push(ring); g.add(ring); }
+        break; }
       case 'custom': v3Box(g, w, 120, d, 0, v3Mat(C3.custom, { transparent: true, opacity: 0.9 }), id); if (has) v3Box(g, w + 0.6, 1.2, d + 0.6, 120, v3Mat(C3.has), id); break;
       case 'wall': v3Box(g, w, 200, d, 0, v3Mat(C3.wall), id); break;
       case 'cloth': v3Box(g, w + 2, 201, d + 6, 0, v3Mat(C3.cloth, { roughness: 1 }), id); break;   // 입간판 위에 씌워요
@@ -1732,10 +1745,10 @@ function v3Panel(){
   const el = V3.ov && V3.ov.querySelector('#v3sel'); if (!el) return;
   const it = S.sel && itemById(S.D, S.sel); if (!it){ el.hidden = true; el.innerHTML = ''; return; }
   const canRot = it.k !== 'stand' && it.k !== 'light', canTilt = !['door', 'exit', 'hang', 'light'].includes(it.k), st = stackOf(it);
-  el.innerHTML = `<div class="v3-s1">${tico(it.k, 16)}<b>${esc(K[it.k].name)}${it.lab ? ' · ' + esc(it.lab) : ''}</b><span>${it.k === 'cone' ? `지름 ${Math.round(it.w)} cm · 높이 ${it.z || 120} cm · 윗면 ${it.tp == null ? 20 : it.tp} cm` : `${Math.round(it.w)} × ${Math.round(it.h)} cm${H3TXT[it.k] ? ' · ' + H3TXT[it.k] : ''}`}</span></div>
+  el.innerHTML = `<div class="v3-s1">${tico(it.k, 16)}<b>${esc(K[it.k].name)}${it.lab ? ' · ' + esc(it.lab) : ''}</b><span>${it.k === 'cone' ? `지름 ${Math.round(it.w)} cm · 높이 ${it.z || 180} cm` : `${Math.round(it.w)} × ${Math.round(it.h)} cm${H3TXT[it.k] ? ' · ' + H3TXT[it.k] : ''}`}</span></div>
     <div class="v3-b">${canRot ? '<button data-v3="rot" title="R 키">↻ 돌리기</button>' : ''}${canTilt ? '<button data-v3="tilt" title="Shift + R">⟳ 기울이기</button>' : ''}<button data-v3="dup">복사</button><button data-v3="del" class="red">지우기</button></div>
-    ${(() => { if (!HOLDS(it.k) || !(it.ws || []).length) return ''; const os = v3Objs(it), hi = Math.max(...os.map(o => o.h)), over = it.k !== 'hang' && (it.k === 'cone' ? v3Pack(os, Math.max(it.tp || 0, 10), Math.max(it.tp || 0, 10)) : v3Pack(os, it.w, it.h)).over, guess = os.some(o => o.guess);
-      return `<div class="v3-wk">${(it.ws || []).map(id => S.works.find(w => w.id === id)).filter(Boolean).map(w => `<span>${esc(w.t || '(제목 없음)')}</span>`).join('')}<i>오브제 ${os.length}개 · 제일 높은 것 ${r1(hi)} cm${base3(it) >= 2 ? ` · 바닥에서 맨 위까지 ${r1(base3(it) + hi)} cm` : ''}</i>${over ? `<b>⚠ ${it.k === 'cone' ? '윗면' : '자리'}보다 넓어요</b>` : ''}${guess ? '<i>흐린 것 = 크기 안 적힘 (10 cm로)</i>' : ''}</div>`; })()}
+    ${(() => { if (!HOLDS(it.k) || !(it.ws || []).length) return ''; const os = v3Objs(it), hi = Math.max(...os.map(o => o.h)), over = it.k !== 'hang' && it.k !== 'cone' && v3Pack(os, it.w, it.h).over, guess = os.some(o => o.guess);
+      return `<div class="v3-wk">${(it.ws || []).map(id => S.works.find(w => w.id === id)).filter(Boolean).map(w => `<span>${esc(w.t || '(제목 없음)')}</span>`).join('')}<i>오브제 ${os.length}개 · 제일 높은 것 ${r1(hi)} cm${it.k === 'cone' ? ' · 30 cm 안쪽은 트리에 걸고 큰 건 트리 아래' : ''}${it.k !== 'cone' && base3(it) >= 2 ? ` · 바닥에서 맨 위까지 ${r1(base3(it) + hi)} cm` : ''}</i>${over ? '<b>⚠ 자리보다 넓어요</b>' : ''}${guess ? '<i>흐린 것 = 크기 안 적힘 (10 cm로)</i>' : ''}</div>`; })()}
     ${st.length > 1 ? `<div class="v3-st"><span>겹친 것 · 위에서부터</span>${st.map((o, i) => `<button data-v3s="${o.id}" aria-pressed="${o.id === it.id}">${tico(o.k, 14)}${esc(K[o.k].name)}<i>${i === 0 ? '맨 위' : i === st.length - 1 ? '맨 아래' : '가운데'}</i></button>`).join('')}</div>` : ''}`;
   el.hidden = false;
 }

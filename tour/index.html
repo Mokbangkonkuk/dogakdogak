@@ -167,7 +167,7 @@ const K = {
   tv:    { name: 'TV', w: 120, h: 10 },
   wall:  { name: '입간판', w: 91, h: 8 },
   cloth: { name: '천', w: 180, h: 6 },
-  cone:  { name: '원뿔', w: 60, h: 60, holds: true },
+  cone:  { name: '크리스마스 트리', w: 100, h: 100, holds: true },
   custom: { name: '꾸밈', w: 120, h: 80, holds: true },
   door:  { name: '입구', w: 120, h: 20 },
   exit:  { name: '출구', w: 120, h: 20 },
@@ -216,7 +216,7 @@ function mapSVG(D, o){
   layer('text').forEach(it => { s += `<text data-g="${it.id}" x="${cx(it)}" y="${cy(it) + it.h * 0.22}" text-anchor="middle" class="tx" font-size="${it.h * 0.62}"${RT(it)}>${esc(it.lab || '글씨')}</text>`; });
   items.filter(it => HOLDS(it.k) && it.k !== 'custom').forEach(it => {
     const n = numOf(D, it.id), has = it.ws && it.ws.length;
-    if (it.k === 'cone'){ const tr = Math.max(0, Math.min(1, (it.tp || 0) / (it.w || 1))); s += `<ellipse data-g="${it.id}" cx="${cx(it)}" cy="${cy(it)}" rx="${it.w / 2}" ry="${it.h / 2}" class="hold${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"/><ellipse cx="${cx(it)}" cy="${cy(it)}" rx="${Math.max(it.w / 2 * tr, BR * 0.12)}" ry="${Math.max(it.h / 2 * tr, BR * 0.12)}" fill="none" stroke="currentColor" opacity=".45" stroke-width="${sw}"/>`; return; }   // 63n판: 원뿔
+    if (it.k === 'cone'){ const tr = Math.max(0, Math.min(1, (it.tp || 0) / (it.w || 1))); s += `<ellipse data-g="${it.id}" cx="${cx(it)}" cy="${cy(it)}" rx="${it.w / 2}" ry="${it.h / 2}" class="hold${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"/><ellipse cx="${cx(it)}" cy="${cy(it)}" rx="${Math.max(it.w / 2 * tr, BR * 0.12)}" ry="${Math.max(it.h / 2 * tr, BR * 0.12)}" fill="none" stroke="currentColor" opacity=".45" stroke-width="${sw}"/>`; return; }   // 63n판: 원뿔 → 63o판 크리스마스 트리
     if (it.k === 'floor'){ s += `<ellipse data-g="${it.id}" cx="${cx(it)}" cy="${cy(it)}" rx="${it.w / 2}" ry="${it.h / 2}" class="hold floor${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"${RT(it)}/>`; if (!has) s += `<circle cx="${cx(it)}" cy="${cy(it)}" r="${BR * 0.13}" class="fdot"/>`; return; }   // 62n판: 바닥 자리 = 점선 동그라미
     s += `<rect data-g="${it.id}" x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="${Math.min(it.w, it.h) * (it.k === 'hang' ? 0.5 : 0.08)}" class="hold${it.k === 'hang' ? ' hang' : it.k === 'floor' ? ' floor' : ''}${has ? ' has' : ''}${o.focus === it.id ? ' focus' : ''}" stroke-width="${sw * 1.2}"${RT(it)}/>`;
     if (!n && o.editor) s += `<text x="${cx(it)}" y="${cy(it) + BR * 0.3}" text-anchor="middle" class="empty" font-size="${BR * 0.8}">+</text>`;
