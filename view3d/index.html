@@ -29,14 +29,17 @@ button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);bord
 .card{position:absolute;left:12px;right:12px;bottom:calc(40px + env(safe-area-inset-bottom));max-width:420px;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(20,30,25,.18);padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .card .h{display:flex;align-items:center;gap:8px}.card .h b{flex:1}.card .h button{padding:4px 9px}
 .card .w{display:flex;flex-direction:column}.card .w span{font-size:12px;color:var(--muted)}
+.lbl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl span{position:absolute;left:0;top:0;background:rgba(251,251,248,.94);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:2px 7px;font-size:11.5px;font-weight:600;line-height:1.35;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(20,30,25,.12)}
+.lbl span.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);z-index:2}
 .tip{position:absolute;left:0;right:0;bottom:0;margin:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));font-size:12px;color:var(--muted);text-align:center;pointer-events:none}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="top"><img src="../logo.png" alt="목방"><div class="tt"><b id="title">입체로 둘러보기</b><span>입간판 · 천 2 m · 전시대 89 cm · 긴 테이블 70 cm</span></div>
-    <div class="vw"><button data-v="iso" aria-pressed="true">비스듬히</button><button data-v="top" aria-pressed="false">위에서</button><button data-v="eye" aria-pressed="false">입구에서</button><button data-v="works" aria-pressed="true">작품 보이기</button></div></header>
-  <div class="cv" id="cv"><p class="msg" id="msg">불러오는 중…</p><div class="card" id="card" hidden></div><p class="tip" id="tip"></p></div>
+    <div class="vw"><button data-v="iso" aria-pressed="true">비스듬히</button><button data-v="top" aria-pressed="false">위에서</button><button data-v="eye" aria-pressed="false">입구에서</button></div></header>
+  <div class="cv" id="cv"><div class="lbl" id="lbl"></div><p class="msg" id="msg">불러오는 중…</p><div class="card" id="card" hidden></div><p class="tip" id="tip"></p></div>
 </div>
 <script src="../config.js"></script>
 <script>
@@ -64,7 +67,7 @@ const HOLDS = k => !!NAME[k];
 const C3 = { stand: '#e8e2d6', table: '#d8c3a5', wall: '#cdd3cf', cloth: '#2b2f2c', rail: '#c99700', tv: '#1d211f', hang: '#bcd3c1', floor: '#cfd8d1', custom: '#ffe1b8', door: '#5d7d68', exit: '#9aa29e', zone: '#dde4dd', has: '#7fb08f' };
 const BASE3 = { stand: 89, table: 70, floor: 1.2, custom: 120, hang: 110 };
 const WOOD3 = ['#b07a4f', '#8a5a35', '#c9a06e', '#6f4a2e', '#a3683b', '#d1b48a'];
-let M = null, WORKS = [], V = {}, showWorks = true;
+let M = null, WORKS = [], V = {}, showWorks = false;   // 63s판: 공유 화면은 오브제 대신 자리마다 작품 이름표
 const base3 = it => it.k === 'cone' ? (it.z || 180) : BASE3[it.k];
 function bbox(it){
   if (!it.r) return { x0: it.x, y0: it.y, x1: it.x + it.w, y1: it.y + it.h };
@@ -158,12 +161,30 @@ function build(){
     if (has && showWorks) putObjs(g, it);
     V.world.add(g); V.groups[it.id] = g;
   });
-  mark(); draw();
+  buildLabels(); mark(); draw();
+}
+/* 63s판: 작품 이름표 — 자리 위에 떠 있어요 (화면 밖 · 겹치는 뒤쪽은 숨겨요) */
+const TOP3 = it => it.k === 'cone' ? (it.z || 180) + 22 : it.k === 'hang' ? 178 : it.k === 'floor' ? 25 : (BASE3[it.k] || 0) + 14;
+function labelText(it){ const ws = (it.ws || []).map(id => WORKS.find(w => w.id === id)).filter(Boolean); if (!ws.length) return ''; const t0 = ws[0].t || '(제목 없음)'; return ws.length > 1 ? `${t0} 외 ${ws.length - 1}` : t0; }
+function buildLabels(){
+  const box = $('#lbl'); box.innerHTML = ''; V.lbls = [];
+  M.items.forEach(it => { if (!HOLDS(it.k)) return; const tx = labelText(it); if (!tx) return;
+    const el = document.createElement('span'); el.textContent = tx; box.appendChild(el);
+    V.lbls.push({ el, id: it.id, p: new V.T.Vector3(it.x + it.w / 2, TOP3(it), it.y + it.h / 2) }); });
+}
+function placeLabels(){
+  if (!V.lbls) return; const r = V.rd.domElement.getBoundingClientRect(), v = new V.T.Vector3(), seen = [];
+  V.lbls.map(L => { v.copy(L.p).project(V.cam); return { L, x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height, z: v.z }; })
+    .sort((a, b) => (b.L.id === V.sel) - (a.L.id === V.sel) || a.z - b.z)
+    .forEach(o => { const el = o.L.el, out = o.z > 1 || o.x < -40 || o.x > r.width + 40 || o.y < 0 || o.y > r.height + 20;
+      const hit = !out && seen.some(s => Math.abs(s.x - o.x) < 70 && Math.abs(s.y - o.y) < 20), hide = out || (hit && o.L.id !== V.sel);
+      el.style.display = hide ? 'none' : ''; if (hide) return; seen.push(o);
+      el.style.transform = `translate(${o.x}px, ${o.y}px) translate(-50%, -100%)`; el.classList.toggle('on', o.L.id === V.sel); });
 }
 function mark(){ if (V.hl){ V.world.remove(V.hl); V.hl.geometry.dispose(); V.hl.material.dispose(); V.hl = null; } const g = V.sel && V.groups[V.sel]; if (g){ V.hl = new V.T.BoxHelper(g, 0x2f8a5a); V.world.add(V.hl); } }
 
 /* ---------- 카메라 ---------- */
-function draw(){ if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; V.rd.render(V.sc, V.cam); }); }
+function draw(){ if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; V.rd.render(V.sc, V.cam); placeLabels(); }); }
 function cam(){ const o = V.orb, s = Math.sin(o.ph); V.cam.position.set(o.tx + o.r * s * Math.sin(o.th), o.ty + o.r * Math.cos(o.ph), o.tz + o.r * s * Math.cos(o.th)); V.cam.lookAt(o.tx, o.ty, o.tz); draw(); }
 function press(v){ document.querySelectorAll('.vw [data-v]').forEach(b => { if (b.dataset.v !== 'works') b.setAttribute('aria-pressed', b.dataset.v === v); }); }
 function view(v){
@@ -215,7 +236,7 @@ function wire(){
     if (c === 'KeyW' || c === 'ArrowUp') mv(0, -1); else if (c === 'KeyS' || c === 'ArrowDown') mv(0, 1); else if (c === 'KeyA' || c === 'ArrowLeft') mv(-1, 0); else if (c === 'KeyD' || c === 'ArrowRight') mv(1, 0);
     else if (c === 'KeyQ'){ o.th += 0.08; cam(); } else if (c === 'KeyE'){ o.th -= 0.08; cam(); } else if (e.key === '+' || e.key === '=') zoom(0.85); else if (e.key === '-') zoom(1.18); else if (e.key === 'Escape') showCard(null); else return; e.preventDefault(); });
   document.querySelector('.vw').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return;
-    if (b.dataset.v === 'works'){ showWorks = !showWorks; b.setAttribute('aria-pressed', showWorks); b.textContent = showWorks ? '작품 보이기' : '작품 숨김'; return build(); } view(b.dataset.v); });
+    view(b.dataset.v); });
   $('#card').addEventListener('click', e => { if (e.target.closest('[data-x]')) showCard(null); });
   new ResizeObserver(resize).observe(V.cv);
 }
@@ -235,7 +256,7 @@ async function start(){
   sc.add(new T.HemisphereLight(0xffffff, 0xaab0a8, 2.2)); const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(-700, 1400, 900); sc.add(sun);
   const world = new T.Group(); sc.add(world);
   Object.assign(V, { T, rd, sc, cam: camera, world, cv, pick: [], groups: {}, ray: new T.Raycaster(), gp: new T.Plane(new T.Vector3(0, 1, 0), 0), orb: { th: 0, ph: 1, r: 1000, tx: 0, ty: 0, tz: 0 } });
-  $('#tip').textContent = TOUCH ? '한 손가락 = 돌려 보기 · 두 손가락 = 확대 · 밀기 · 두 번 톡 = 그곳으로 · 자리를 누르면 작품' : '끌기 = 돌려 보기 · 오른쪽 끌기 = 밀어 보기 · 휠 = 확대 · 두 번 누르기 = 그곳으로 · 자리를 누르면 작품 · W A S D 움직이기';
+  $('#tip').textContent = TOUCH ? '한 손가락 = 돌려 보기 · 두 손가락 = 확대 · 밀기 · 두 번 톡 = 그곳으로 · 이름표 = 들어갈 작품 · 자리를 누르면 자세히' : '끌기 = 돌려 보기 · 오른쪽 끌기 = 밀어 보기 · 휠 = 확대 · 두 번 누르기 = 그곳으로 · 이름표 = 들어갈 작품 · 자리를 누르면 자세히 · W A S D 움직이기';
   wire(); build(); resize(); view('iso');
 }
 start();
