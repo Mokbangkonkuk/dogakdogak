@@ -39,7 +39,7 @@ button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);bord
 .sinfo .sh{display:flex;align-items:center;gap:8px}.sinfo .sh b{flex:1;font-size:14px}.sinfo .sh button{padding:4px 10px;font-size:12px}.sinfo span{color:var(--muted)}
 .lbl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl span{position:absolute;left:0;top:0;background:rgba(251,251,248,.94);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:2px 7px;font-size:11.5px;font-weight:600;line-height:1.35;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(20,30,25,.12)}
-.lbl span.dim{background:#2d5a46;color:#fff;border-color:#2d5a46;pointer-events:auto;cursor:pointer;font-weight:700;z-index:1}.lbl span.dim i{font-style:normal;font-weight:500;opacity:.8;margin-left:5px}
+.lbl span.dim{background:#2d5a46;color:#fff;border-color:#2d5a46;pointer-events:auto;cursor:pointer;font-weight:700;z-index:1}.lbl span.dim i{font-style:normal;font-weight:700;margin-left:6px;padding-left:6px;border-left:1px solid rgba(255,255,255,.35)}
 .lbl span.room{background:rgba(251,251,248,.96);color:#2d5a46;border-color:#2d5a46;font-weight:700}
 .dimb[aria-pressed="true"]{background:#2d5a46!important;border-color:#2d5a46!important;color:#fff!important}
 .lbl span.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);z-index:2}
@@ -213,7 +213,7 @@ function setStep(i){ STEP = Math.max(0, Math.min(ALL, i)); V.sel = null; $('#car
 /* 63y판: 수치 보기 — 벽(입간판 · 천)을 한 줄씩 묶어 길이 · 개수 · 시작 위치 */
 let DIM = false;
 function wallRuns(){
-  const its = M.items.filter(it => (it.k === 'wall' || it.k === 'cloth') && shown(it));
+  const its = M.items.filter(it => it.k === 'wall' || it.k === 'cloth');   // 63z판: 천까지 감싼 최종 벽 줄 기준 (입간판만 세운 단계에서도 같은 수치)
   const rows = [];
   its.forEach(it => { const hor = it.w >= it.h, c = hor ? it.y + it.h / 2 : it.x + it.w / 2, a = hor ? it.x : it.y, b = hor ? it.x + it.w : it.y + it.h;
     rows.push({ it, hor, c, a, b }); });
@@ -230,11 +230,19 @@ function wallRuns(){
     const x0 = r.hor ? r.a : r.c, y0 = r.hor ? r.c : r.a;
     return { n: i + 1, hor: r.hor, len, walls: walls.length, cloths: cloths.length, cl, x0, y0, mid: r.hor ? [(r.a + r.b) / 2, r.c] : [r.c, (r.a + r.b) / 2], a: r.a, b: r.b, c: r.c }; });
 }
+function railsOn(runs){   // 63z판: 레일을 가장 가까운 벽 줄에 붙여 세기
+  runs.forEach(R => R.rails = 0); let other = 0;
+  M.items.filter(it => it.k === 'rail').forEach(it => { const hor = it.w >= it.h, c = hor ? it.y + it.h / 2 : it.x + it.w / 2, m = hor ? it.x + it.w / 2 : it.y + it.h / 2;
+    let best = null, bd = 1e9; runs.forEach(R => { if (R.hor !== hor || m < R.a - 20 || m > R.b + 20) return; const d = Math.abs(R.c - c); if (d < bd){ bd = d; best = R; } });
+    if (best && bd <= 45) best.rails++; else other++; });
+  return other;
+}
 const m1 = cm => (Math.round(cm) / 100).toFixed(2).replace(/0$/, '') + ' m';
 function dimCard(R){
   const el = $('#card'); V.sel = null; mark(); draw();
   el.innerHTML = `<div class="h"><b>벽 ${R.n} · ${m1(R.len)}</b><button data-x>닫기</button></div>
     <div class="w"><b>${R.hor ? '가로' : '세로'}로 ${m1(R.len)}</b><span>시작: 방 왼쪽 끝에서 ${m1(R.x0)} · 위쪽 끝에서 ${m1(R.y0)}</span></div>
+    ${R.rails ? `<div class="w"><b>전구 레일 ${R.rails}개</b><span>한 개 105 cm · 입간판 위</span></div>` : ''}
     ${R.walls ? `<div class="w"><b>입간판 ${R.walls}개</b><span>한 개 91 cm · 높이 2 m</span></div>` : ''}
     ${R.cloths ? `<div class="w"><b>천 ${R.cloths}장 · ${m1(R.cl)}</b><span>${R.cloths > 1 && R.cl > R.len * 1.4 ? '양쪽 면 합친 길이 · ' : ''}높이 2 m = ${(Math.round(R.cl / 100 * 2 * 10) / 10)} ㎡</span></div>` : ''}`;
   el.hidden = false;
@@ -244,14 +252,16 @@ function buildDims(box){
   const T = V.T;
   if (V.dimG){ V.world.remove(V.dimG); V.dimG.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); V.dimG = null; }
   const g = new T.Group(), mt = new T.LineBasicMaterial({ color: 0x2d5a46 }), pts = [];
-  wallRuns().forEach(R => {
+  const runs = wallRuns(), railStep = STEP === 3, other = railsOn(runs);
+  if (STEP >= 1) runs.forEach(R => {   // ① 입구 단계엔 방 크기만
+    if (railStep && !R.rails) return;
     const y = 222, A = R.hor ? [R.a, y, R.c] : [R.c, y, R.a], B = R.hor ? [R.b, y, R.c] : [R.c, y, R.b], tk = 10;
-    pts.push(...A, ...B);
-    [A, B].forEach(P => pts.push(P[0], y - tk, P[2], P[0], y + tk, P[2]));
-    const el = document.createElement('span'); el.className = 'dim'; el.innerHTML = `${m1(R.len)}<i>${R.walls ? '입간판 ' + R.walls : '천'}</i>`;
+    if (!railStep){ pts.push(...A, ...B); [A, B].forEach(P => pts.push(P[0], y - tk, P[2], P[0], y + tk, P[2])); }
+    const el = document.createElement('span'); el.className = 'dim'; el.innerHTML = railStep ? `벽 ${R.n}<i>레일 ${R.rails}개</i>` : `벽 ${R.n}<i>${m1(R.len)}</i>`;
     el.addEventListener('click', e => { e.stopPropagation(); dimCard(R); }); box.appendChild(el);
     V.lbls.push({ el, id: 'dim' + R.n, p: new T.Vector3(R.mid[0], y + 14, R.mid[1]), dim: 1 });
   });
+  if (railStep && other){ const el = document.createElement('span'); el.className = 'room'; el.textContent = `벽 밖 레일 ${other}개`; box.appendChild(el); V.lbls.push({ el, id: 'rail-other', p: new T.Vector3(M.W / 2, 0, -60), dim: 1 }); }
   const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); g.add(new T.LineSegments(lg, mt));
   V.dimG = g; V.world.add(g);
   // 방 크기
