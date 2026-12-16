@@ -628,11 +628,10 @@ const tico = (k, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 22 22"
 const STEPS_T = [
   { id: 'door', t: '출입구 정하기', ks: ['door', 'exit'] },
   { id: 'wall', t: '벽 세우기', ks: ['wall', 'cloth'] },
-  { id: 'hold', t: '전시대 위치', ks: ['stand', 'table', 'hang', 'floor', 'cone', 'custom'], big: true },
-  { id: 'light', t: '조명 설치', ks: ['light', 'rail'] },
-  { id: 'deco', t: '꾸밈 요소', ks: ['tv', 'text', 'zone'] }
+  { id: 'hold', t: '전시대 · 꾸밈', ks: ['stand', 'table', 'hang', 'floor', 'cone', 'custom'], big: true, extra: ['tv', 'text', 'zone'] },   // 63za판: 꾸밈 요소도 여기
+  { id: 'light', t: '조명 설치', ks: ['light', 'rail'] }
 ];
-const MAIN_T = STEPS_T[2].ks, DECO_T = STEPS_T.filter(x => !x.big).flatMap(x => x.ks);
+const MAIN_T = STEPS_T[2].ks, DECO_T = STEPS_T.filter(x => !x.big).flatMap(x => x.ks).concat(STEPS_T[2].extra);
 const NUMS = ['①', '②', '③', '④', '⑤', '⑥'];
 /* ① 출입구는 벽을 세우기 시작하면 접혀요 (머리를 누르면 다시 펼쳐요) */
 function doorFolded(){ if (S.doorFold == null) S.doorFold = (S.D.map.items || []).some(it => it.k === 'wall' || it.k === 'cloth'); return S.doorFold; }
@@ -646,10 +645,10 @@ function tabMap(){
     <div class="dt-l">${S.ordMode ? '<div id="orderp" class="dt-ord"></div>' : `
       ${STEPS_T.map((st, i) => `<div class="dt-step${st.id === 'door' && doorFolded() ? ' folded' : ''}" data-step="${st.id}">
         ${st.id === 'door' ? `<button class="dt-sec dt-fold" data-a="door-fold" aria-expanded="${!doorFolded()}"><i>${NUMS[i]}</i>${st.t}<span class="dt-sum">${doorFolded() ? doorSum() : ''}</span><span class="dt-car2">▾</span></button>` : `<div class="dt-sec"><i>${NUMS[i]}</i>${st.t}</div>`}
-        ${st.big ? `<div class="dt-main">${st.ks.map(k => `<button class="dt-big" data-place="${k}" aria-pressed="false"><span class="dt-ic">${tico(k, 24)}</span><span class="dt-tx"><b>${K[k].name}</b><span>${esc(K[k].hint || '')}</span></span></button>`).join('')}</div>`
+        ${st.big ? `<div class="dt-main">${st.ks.map(k => `<button class="dt-big" data-place="${k}" aria-pressed="false"><span class="dt-ic">${tico(k, 24)}</span><span class="dt-tx"><b>${K[k].name}</b><span>${esc(K[k].hint || '')}</span></span></button>`).join('')}</div>${st.extra ? `<div class="dt-deco open">${st.extra.map(k => `<button class="dt-chip" data-place="${k}" aria-pressed="false" title="${esc(K[k].hint || '')}">${tico(k, 18)}${K[k].name}</button>`).join('')}</div>` : ''}`
           : `<div class="dt-deco open">${st.ks.map(k => `<button class="dt-chip" data-place="${k}" aria-pressed="false" title="${esc(K[k].hint || '')}">${tico(k, 18)}${K[k].name}</button>`).join('')}</div>`}
       </div>`).join('')}
-      <div class="dt-step" data-step="works"><div class="dt-sec"><i>${NUMS[5]}</i>작품 배치</div>
+      <div class="dt-step" data-step="works"><div class="dt-sec"><i>${NUMS[STEPS_T.length]}</i>작품 배치</div>
         <button class="dt-go" data-a="go-place">작품 배치하러 가기 →</button></div>
       <div class="dt-hr"></div>
       <button class="dt-clear" data-a="clear-all">전체 지우기</button>`}

@@ -181,13 +181,12 @@ const STEPS = [   // 63v판: 실제 설치 순서
   { t: '벽 · 입간판', ks: ['wall'] },
   { t: '벽 · 천', ks: ['cloth'] },
   { t: '조명 레일', ks: ['rail'] },
-  { t: '전시대', ks: ['stand', 'table', 'hang', 'floor', 'cone', 'custom'] },
-  { t: '꾸밈 요소', ks: ['tv', 'zone', 'text'] },
+  { t: '전시대 · 꾸밈', ks: ['stand', 'table', 'hang', 'floor', 'cone', 'custom', 'tv', 'zone', 'text'] },   // 63za판: 꾸밈 요소도 전시대 단계에
   { t: '조명', ks: ['light'] },
   { t: '작품 배치', ks: [] }
 ];
 const NUMS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'], LAST = STEPS.length - 1, ALL = STEPS.length, KN = { door: '입구', exit: '출구', wall: '입간판', cloth: '천', stand: '전시대', table: '긴 테이블', hang: '벽 걸이 자리', floor: '바닥 자리', cone: '크리스마스 트리', custom: '꾸밈 자리', light: '조명', rail: '전구 레일', tv: 'TV', zone: '구역', text: '글씨' };
-let STEP = 8;   // 8 = 전체
+let STEP = 99;   // 전체
 const stepOf = k => STEPS.findIndex(s => s.ks.includes(k));
 const shown = it => STEP >= LAST || (stepOf(it.k) >= 0 && stepOf(it.k) <= STEP);
 const r1 = v => String(Math.round(v * 10) / 10);
@@ -197,7 +196,7 @@ function stepInfo(i){
   const parts = STEPS[i].ks.filter(k => k !== 'text' && cnt(k)).map(k => {
     if (k === 'cloth'){ const cs = items.filter(x => x.k === 'cloth'), len = cs.reduce((a, x) => a + Math.max(x.w, x.h), 0); return `천 ${cs.length}장 · 길이 ${r1(len / 100)} m × 높이 2 m = ${r1(len / 100 * 2)} ㎡`; }
     return `${KN[k]} ${cnt(k)}${k === 'door' || k === 'exit' ? '곳' : '개'}`; });
-  const tip = ['입구 · 출구 자리를 먼저 비워 둬요', '입간판을 세워요 (높이 2 m)', '입간판에 천을 씌워요 (높이 2 m)', '전구 레일을 입간판 위에 달아요', '전시대 89 cm · 긴 테이블 70 cm · 벽 걸이는 입간판에', 'TV · 트리 · 꾸밈 자리 · 구역', '조명을 레일에 달고 작품 쪽으로 돌려요'][i];
+  const tip = ['입구 · 출구 자리를 먼저 비워 둬요', '입간판을 세워요 (높이 2 m)', '입간판에 천을 씌워요 (높이 2 m)', '전구 레일을 입간판 위에 달아요', '전시대 89 cm · 긴 테이블 70 cm · 벽 걸이는 입간판에 · TV · 트리 · 꾸밈', '조명을 레일에 달고 작품 쪽으로 돌려요'][i];
   return [parts.length ? parts.join(' · ') : '이 단계는 놓을 게 없어요', tip];
 }
 function drawSteps(){
