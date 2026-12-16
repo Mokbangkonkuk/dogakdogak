@@ -39,6 +39,9 @@ button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);bord
 .sinfo .sh{display:flex;align-items:center;gap:8px}.sinfo .sh b{flex:1;font-size:14px}.sinfo .sh button{padding:4px 10px;font-size:12px}.sinfo span{color:var(--muted)}
 .lbl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl span{position:absolute;left:0;top:0;background:rgba(251,251,248,.94);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:2px 7px;font-size:11.5px;font-weight:600;line-height:1.35;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(20,30,25,.12)}
+.lbl span.dim{background:#2d5a46;color:#fff;border-color:#2d5a46;pointer-events:auto;cursor:pointer;font-weight:700;z-index:1}.lbl span.dim i{font-style:normal;font-weight:500;opacity:.8;margin-left:5px}
+.lbl span.room{background:rgba(251,251,248,.96);color:#2d5a46;border-color:#2d5a46;font-weight:700}
+.dimb[aria-pressed="true"]{background:#2d5a46!important;border-color:#2d5a46!important;color:#fff!important}
 .lbl span.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);z-index:2}
 .tip{position:absolute;left:0;right:0;bottom:0;margin:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));font-size:12px;color:var(--muted);text-align:center;pointer-events:none}
 </style>
@@ -46,7 +49,7 @@ button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);bord
 <body>
 <div class="app">
   <header class="top"><img src="../logo.png" alt="목방"><div class="tt"><b id="title">입체로 둘러보기</b><span>입간판 · 천 2 m · 전시대 89 cm · 긴 테이블 70 cm</span></div>
-    <div class="vw"><button data-v="iso" aria-pressed="true">비스듬히</button><button data-v="top" aria-pressed="false">위에서</button><button data-v="eye" aria-pressed="false">입구에서</button></div></header>
+    <div class="vw"><button data-v="iso" aria-pressed="true">비스듬히</button><button data-v="top" aria-pressed="false">위에서</button><button data-v="eye" aria-pressed="false">입구에서</button><button data-dim aria-pressed="false" class="dimb">📏 수치 보기</button></div></header>
   <nav class="steps" id="steps" aria-label="설치 순서"></nav>
   <div class="cv" id="cv"><div class="lbl" id="lbl"></div><div class="sinfo" id="sinfo" hidden></div><p class="msg" id="msg">불러오는 중…</p><div class="card" id="card" hidden></div><p class="tip" id="tip"></p></div>
 </div>
@@ -131,7 +134,7 @@ function putObjs(g, it){
   const b = base3(it); if (b == null) return;
   pack(objs, it.w, it.h).forEach(p => box(g, p.o.w, p.o.h, p.o.d, b, om(p.o), it.id, p.x, p.z));
 }
-function clear(){ const w = V.world; while (w.children.length){ const c = w.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); } V.pick = []; V.groups = {}; }
+function clear(){ const w = V.world; while (w.children.length){ const c = w.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); } V.pick = []; V.groups = {}; V.dimG = null; }
 function build(){
   const T = V.T; clear();
   const room = new T.Group(); V.world.add(room);
@@ -207,11 +210,63 @@ function drawSteps(){
 }
 function setStep(i){ STEP = Math.max(0, Math.min(ALL, i)); V.sel = null; $('#card').hidden = true; drawSteps(); build(); const b = $('#steps').querySelector(`[data-st="${STEP}"]`); if (b) b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
 
+/* 63y판: 수치 보기 — 벽(입간판 · 천)을 한 줄씩 묶어 길이 · 개수 · 시작 위치 */
+let DIM = false;
+function wallRuns(){
+  const its = M.items.filter(it => (it.k === 'wall' || it.k === 'cloth') && shown(it));
+  const rows = [];
+  its.forEach(it => { const hor = it.w >= it.h, c = hor ? it.y + it.h / 2 : it.x + it.w / 2, a = hor ? it.x : it.y, b = hor ? it.x + it.w : it.y + it.h;
+    rows.push({ it, hor, c, a, b }); });
+  const runs = [];
+  [true, false].forEach(hor => {
+    const L = rows.filter(r => r.hor === hor).sort((p, q) => p.c - q.c), groups = [];
+    L.forEach(r => { const g = groups.find(g => Math.abs(g.c - r.c) <= 15); if (g){ g.m.push(r); g.c = g.m.reduce((s, x) => s + x.c, 0) / g.m.length; } else groups.push({ c: r.c, m: [r] }); });
+    groups.forEach(g => { const m = g.m.sort((p, q) => p.a - q.a); let cur = null;
+      m.forEach(r => { if (cur && r.a <= cur.b + 60){ cur.b = Math.max(cur.b, r.b); cur.m.push(r); } else { cur = { hor, c: g.c, a: r.a, b: r.b, m: [r] }; runs.push(cur); } }); });
+  });
+  runs.sort((p, q) => (p.hor ? p.c : p.a) - (q.hor ? q.c : q.a) || (p.hor ? p.a : p.c) - (q.hor ? q.a : q.c));
+  return runs.map((r, i) => { const walls = r.m.filter(x => x.it.k === 'wall'), cloths = r.m.filter(x => x.it.k === 'cloth');
+    const cl = cloths.reduce((s, x) => s + (x.b - x.a), 0), len = r.b - r.a;
+    const x0 = r.hor ? r.a : r.c, y0 = r.hor ? r.c : r.a;
+    return { n: i + 1, hor: r.hor, len, walls: walls.length, cloths: cloths.length, cl, x0, y0, mid: r.hor ? [(r.a + r.b) / 2, r.c] : [r.c, (r.a + r.b) / 2], a: r.a, b: r.b, c: r.c }; });
+}
+const m1 = cm => (Math.round(cm) / 100).toFixed(2).replace(/0$/, '') + ' m';
+function dimCard(R){
+  const el = $('#card'); V.sel = null; mark(); draw();
+  el.innerHTML = `<div class="h"><b>벽 ${R.n} · ${m1(R.len)}</b><button data-x>닫기</button></div>
+    <div class="w"><b>${R.hor ? '가로' : '세로'}로 ${m1(R.len)}</b><span>시작: 방 왼쪽 끝에서 ${m1(R.x0)} · 위쪽 끝에서 ${m1(R.y0)}</span></div>
+    ${R.walls ? `<div class="w"><b>입간판 ${R.walls}개</b><span>한 개 91 cm · 높이 2 m</span></div>` : ''}
+    ${R.cloths ? `<div class="w"><b>천 ${R.cloths}장 · ${m1(R.cl)}</b><span>${R.cloths > 1 && R.cl > R.len * 1.4 ? '양쪽 면 합친 길이 · ' : ''}높이 2 m = ${(Math.round(R.cl / 100 * 2 * 10) / 10)} ㎡</span></div>` : ''}`;
+  el.hidden = false;
+}
+function buildDims(box){
+  if (!DIM) return;
+  const T = V.T;
+  if (V.dimG){ V.world.remove(V.dimG); V.dimG.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); V.dimG = null; }
+  const g = new T.Group(), mt = new T.LineBasicMaterial({ color: 0x2d5a46 }), pts = [];
+  wallRuns().forEach(R => {
+    const y = 222, A = R.hor ? [R.a, y, R.c] : [R.c, y, R.a], B = R.hor ? [R.b, y, R.c] : [R.c, y, R.b], tk = 10;
+    pts.push(...A, ...B);
+    [A, B].forEach(P => pts.push(P[0], y - tk, P[2], P[0], y + tk, P[2]));
+    const el = document.createElement('span'); el.className = 'dim'; el.innerHTML = `${m1(R.len)}<i>${R.walls ? '입간판 ' + R.walls : '천'}</i>`;
+    el.addEventListener('click', e => { e.stopPropagation(); dimCard(R); }); box.appendChild(el);
+    V.lbls.push({ el, id: 'dim' + R.n, p: new T.Vector3(R.mid[0], y + 14, R.mid[1]), dim: 1 });
+  });
+  const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); g.add(new T.LineSegments(lg, mt));
+  V.dimG = g; V.world.add(g);
+  // 방 크기
+  [[`가로 ${m1(M.W)}`, M.W / 2, 0, M.H + 40], [`세로 ${m1(M.H)}`, M.W + 50, 0, M.H / 2]].forEach(([tx, x, y, z]) => {
+    const el = document.createElement('span'); el.className = 'room'; el.textContent = tx; box.appendChild(el); V.lbls.push({ el, id: 'room' + tx, p: new T.Vector3(x, y, z), dim: 1 }); });
+}
+
 /* 63s판: 작품 이름표 — 자리 위에 떠 있어요 (화면 밖 · 겹치는 뒤쪽은 숨겨요) */
 const TOP3 = it => it.k === 'cone' ? (it.z || 180) + 22 : it.k === 'hang' ? 178 : it.k === 'floor' ? 25 : (BASE3[it.k] || 0) + 14;
 function labelText(it){ const ws = (it.ws || []).map(id => WORKS.find(w => w.id === id)).filter(Boolean); if (!ws.length) return ''; const t0 = ws[0].t || '(제목 없음)'; return ws.length > 1 ? `${t0} 외 ${ws.length - 1}` : t0; }
 function buildLabels(){
-  const box = $('#lbl'); box.innerHTML = ''; V.lbls = []; if (STEP < LAST) return;
+  const box = $('#lbl'); box.innerHTML = ''; V.lbls = [];
+  if (V.dimG && !DIM){ V.world.remove(V.dimG); V.dimG = null; }
+  if (DIM) return buildDims(box);
+  if (STEP < LAST) return;
   M.items.forEach(it => { if (!HOLDS(it.k)) return; const tx = labelText(it); if (!tx) return;
     const el = document.createElement('span'); el.textContent = tx; box.appendChild(el);
     V.lbls.push({ el, id: it.id, p: new V.T.Vector3(it.x + it.w / 2, TOP3(it), it.y + it.h / 2) }); });
@@ -219,7 +274,7 @@ function buildLabels(){
 function placeLabels(){
   if (!V.lbls) return; const r = V.rd.domElement.getBoundingClientRect(), v = new V.T.Vector3(), seen = [];
   V.lbls.map(L => { v.copy(L.p).project(V.cam); return { L, x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height, z: v.z }; })
-    .sort((a, b) => (b.L.id === V.sel) - (a.L.id === V.sel) || a.z - b.z)
+    .sort((a, b) => (b.L.id === V.sel) - (a.L.id === V.sel) || (b.L.dim || 0) - (a.L.dim || 0) || a.z - b.z)
     .forEach(o => { const el = o.L.el, out = o.z > 1 || o.x < -40 || o.x > r.width + 40 || o.y < 0 || o.y > r.height + 20;
       const hit = !out && seen.some(s => Math.abs(s.x - o.x) < 70 && Math.abs(s.y - o.y) < 20), hide = out || (hit && o.L.id !== V.sel);
       el.style.display = hide ? 'none' : ''; if (hide) return; seen.push(o);
@@ -282,6 +337,7 @@ function wire(){
   document.querySelector('.vw').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return;
     view(b.dataset.v); });
   $('#card').addEventListener('click', e => { if (e.target.closest('[data-x]')) showCard(null); });
+  document.querySelector('[data-dim]').addEventListener('click', e => { DIM = !DIM; e.currentTarget.setAttribute('aria-pressed', DIM); $('#card').hidden = true; build(); });
   $('#steps').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) setStep(+b.dataset.st); });
   $('#sinfo').addEventListener('click', e => { const b = e.target.closest('[data-sn]'); if (b) setStep(b.dataset.sn === '9' ? ALL : STEP + +b.dataset.sn); });
   new ResizeObserver(resize).observe(V.cv);
