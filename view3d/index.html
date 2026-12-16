@@ -173,43 +173,45 @@ function build(){
   buildLabels(); mark(); draw();
 }
 /* 63t판: 설치 순서 — 도각도각 그리는 화면과 같은 단계. 고른 단계까지만 세워 보여 줘요 */
-const STEPS = [
-  { t: '출입구', ks: ['door', 'exit'] },
-  { t: '벽 세우기', ks: ['wall', 'cloth'] },
+const STEPS = [   // 63v판: 실제 설치 순서
+  { t: '입구', ks: ['door', 'exit'] },
+  { t: '벽 · 입간판', ks: ['wall'] },
+  { t: '벽 · 천', ks: ['cloth'] },
+  { t: '조명 레일', ks: ['rail'] },
   { t: '전시대', ks: ['stand', 'table', 'hang', 'floor', 'cone', 'custom'] },
-  { t: '조명', ks: ['light', 'rail'] },
-  { t: '꾸밈', ks: ['tv', 'zone', 'text'] },
-  { t: '작품', ks: [] }
+  { t: '꾸밈 요소', ks: ['tv', 'zone', 'text'] },
+  { t: '조명', ks: ['light'] },
+  { t: '작품 배치', ks: [] }
 ];
-const NUMS = ['①', '②', '③', '④', '⑤', '⑥'], KN = { door: '입구', exit: '출구', wall: '입간판', cloth: '천', stand: '전시대', table: '긴 테이블', hang: '벽 걸이 자리', floor: '바닥 자리', cone: '크리스마스 트리', custom: '꾸밈 자리', light: '조명', rail: '전구 레일', tv: 'TV', zone: '구역', text: '글씨' };
-let STEP = 6;   // 6 = 전체
+const NUMS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'], LAST = STEPS.length - 1, ALL = STEPS.length, KN = { door: '입구', exit: '출구', wall: '입간판', cloth: '천', stand: '전시대', table: '긴 테이블', hang: '벽 걸이 자리', floor: '바닥 자리', cone: '크리스마스 트리', custom: '꾸밈 자리', light: '조명', rail: '전구 레일', tv: 'TV', zone: '구역', text: '글씨' };
+let STEP = 8;   // 8 = 전체
 const stepOf = k => STEPS.findIndex(s => s.ks.includes(k));
-const shown = it => STEP >= 6 || STEP === 5 || (stepOf(it.k) >= 0 && stepOf(it.k) <= STEP);
+const shown = it => STEP >= LAST || (stepOf(it.k) >= 0 && stepOf(it.k) <= STEP);
 const r1 = v => String(Math.round(v * 10) / 10);
 function stepInfo(i){
   const items = M.items, cnt = k => items.filter(x => x.k === k).length;
-  if (i === 5){ const hs = items.filter(x => HOLDS(x.k) && (x.ws || []).length), n = hs.reduce((a, x) => a + x.ws.length, 0); return [`작품 ${n}점 · 자리 ${hs.length}곳`, '이름표가 그 자리에 놓을 작품이에요 · 자리를 누르면 만든 사람까지 나와요']; }
+  if (i === LAST){ const hs = items.filter(x => HOLDS(x.k) && (x.ws || []).length), n = hs.reduce((a, x) => a + x.ws.length, 0); return [`작품 ${n}점 · 자리 ${hs.length}곳`, '이름표가 그 자리에 놓을 작품이에요 · 자리를 누르면 만든 사람까지 나와요']; }
   const parts = STEPS[i].ks.filter(k => k !== 'text' && cnt(k)).map(k => {
     if (k === 'cloth'){ const cs = items.filter(x => x.k === 'cloth'), len = cs.reduce((a, x) => a + Math.max(x.w, x.h), 0); return `천 ${cs.length}장 · 길이 ${r1(len / 100)} m × 높이 2 m = ${r1(len / 100 * 2)} ㎡`; }
     return `${KN[k]} ${cnt(k)}${k === 'door' || k === 'exit' ? '곳' : '개'}`; });
-  const tip = ['입구 · 출구 자리를 먼저 비워 둬요', '입간판을 세우고 천을 씌워요 (높이 2 m)', '전시대 89 cm · 긴 테이블 70 cm · 벽 걸이는 입간판에', '전구 레일은 입간판 위 · 조명은 작품 쪽으로', 'TV · 꾸밈 자리 · 구역 표시'][i];
+  const tip = ['입구 · 출구 자리를 먼저 비워 둬요', '입간판을 세워요 (높이 2 m)', '입간판에 천을 씌워요 (높이 2 m)', '전구 레일을 입간판 위에 달아요', '전시대 89 cm · 긴 테이블 70 cm · 벽 걸이는 입간판에', 'TV · 트리 · 꾸밈 자리 · 구역', '조명을 레일에 달고 작품 쪽으로 돌려요'][i];
   return [parts.length ? parts.join(' · ') : '이 단계는 놓을 게 없어요', tip];
 }
 function drawSteps(){
-  $('#steps').innerHTML = STEPS.map((s, i) => `<button data-st="${i}" aria-pressed="${STEP === i}"><b>${NUMS[i]}</b>${s.t}</button>`).join('') + `<button data-st="6" aria-pressed="${STEP >= 6}">전체 보기</button>`;
+  $('#steps').innerHTML = STEPS.map((s, i) => `<button data-st="${i}" aria-pressed="${STEP === i}"><b>${NUMS[i]}</b>${s.t}</button>`).join('') + `<button data-st="${ALL}" aria-pressed="${STEP >= ALL}">전체 보기</button>`;
   const el = $('#sinfo');
-  if (STEP >= 6){ el.hidden = true; return; }
+  if (STEP >= ALL){ el.hidden = true; return; }
   const [a, b] = stepInfo(STEP);
-  el.innerHTML = `<div class="sh"><b>${NUMS[STEP]} ${STEPS[STEP].t}</b>${STEP > 0 ? '<button data-sn="-1">← 이전</button>' : ''}${STEP < 5 ? '<button data-sn="1">다음 →</button>' : '<button data-sn="9">전체 보기</button>'}</div><div>${esc(a)}</div><span>${esc(b)}</span>`;
+  el.innerHTML = `<div class="sh"><b>${NUMS[STEP]} ${STEPS[STEP].t}</b>${STEP > 0 ? '<button data-sn="-1">← 이전</button>' : ''}${STEP < LAST ? '<button data-sn="1">다음 →</button>' : '<button data-sn="9">전체 보기</button>'}</div><div>${esc(a)}</div><span>${esc(b)}</span>`;
   el.hidden = false;
 }
-function setStep(i){ STEP = Math.max(0, Math.min(6, i)); V.sel = null; $('#card').hidden = true; drawSteps(); build(); const b = $('#steps').querySelector(`[data-st="${STEP}"]`); if (b) b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
+function setStep(i){ STEP = Math.max(0, Math.min(ALL, i)); V.sel = null; $('#card').hidden = true; drawSteps(); build(); const b = $('#steps').querySelector(`[data-st="${STEP}"]`); if (b) b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
 
 /* 63s판: 작품 이름표 — 자리 위에 떠 있어요 (화면 밖 · 겹치는 뒤쪽은 숨겨요) */
 const TOP3 = it => it.k === 'cone' ? (it.z || 180) + 22 : it.k === 'hang' ? 178 : it.k === 'floor' ? 25 : (BASE3[it.k] || 0) + 14;
 function labelText(it){ const ws = (it.ws || []).map(id => WORKS.find(w => w.id === id)).filter(Boolean); if (!ws.length) return ''; const t0 = ws[0].t || '(제목 없음)'; return ws.length > 1 ? `${t0} 외 ${ws.length - 1}` : t0; }
 function buildLabels(){
-  const box = $('#lbl'); box.innerHTML = ''; V.lbls = []; if (STEP < 5) return;
+  const box = $('#lbl'); box.innerHTML = ''; V.lbls = []; if (STEP < LAST) return;
   M.items.forEach(it => { if (!HOLDS(it.k)) return; const tx = labelText(it); if (!tx) return;
     const el = document.createElement('span'); el.textContent = tx; box.appendChild(el);
     V.lbls.push({ el, id: it.id, p: new V.T.Vector3(it.x + it.w / 2, TOP3(it), it.y + it.h / 2) }); });
@@ -281,7 +283,7 @@ function wire(){
     view(b.dataset.v); });
   $('#card').addEventListener('click', e => { if (e.target.closest('[data-x]')) showCard(null); });
   $('#steps').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) setStep(+b.dataset.st); });
-  $('#sinfo').addEventListener('click', e => { const b = e.target.closest('[data-sn]'); if (b) setStep(b.dataset.sn === '9' ? 6 : STEP + +b.dataset.sn); });
+  $('#sinfo').addEventListener('click', e => { const b = e.target.closest('[data-sn]'); if (b) setStep(b.dataset.sn === '9' ? ALL : STEP + +b.dataset.sn); });
   new ResizeObserver(resize).observe(V.cv);
 }
 
