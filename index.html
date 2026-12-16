@@ -745,8 +745,9 @@ select.term-sel:focus-visible{outline:2px solid var(--accent);outline-offset:2px
 .xf-gen input{width:100%;min-width:0}
 .xo-list{display:flex;flex-direction:column;gap:8px}
 .xo-row{display:grid;grid-template-columns:1.3fr 1fr 1.5fr auto;gap:6px;align-items:center}
-.xo-size{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.xo-size{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:4px}
 .xo-size input{min-width:0;text-align:center}
+.xo-u{align-self:center;font-size:12px;color:var(--accent);font-weight:700;margin-left:2px}
 .exh-mine{display:flex;flex-direction:column;gap:12px}
 @media (max-width:560px){
   .exh-form .row3{grid-template-columns:1fr 1fr}
@@ -1918,7 +1919,7 @@ function exhClean(f) {
   if (!r.work) throw new Error('작품 제목을 적어 주세요.');
   if (!objs.length) throw new Error('작품(오브제)을 하나 이상 적어 주세요.');
   if (objs.some(function (o) { return !o.n; })) throw new Error('작품(오브제)마다 작품 설명을 적어 주세요. (예: 작은 접시)');
-  if (objs.some(function (o) { return !o.w || !o.d || !o.h; })) throw new Error('작품(오브제)마다 크기(가로 · 세로 · 높이)를 mm 숫자로 적어 주세요.');
+  if (objs.some(function (o) { return !o.w || !o.d || !o.h; })) throw new Error('작품(오브제)마다 크기(가로 · 세로 · 높이)를 cm 숫자로 적어 주세요.');
   var seen = {}; seen[r.sn] = 1;
   co.forEach(function (p, i) {
     var L = '공동 작품자' + (co.length > 1 ? ' ' + (i + 1) : '') + ': ';
@@ -1997,6 +1998,12 @@ function exhPlanUpdate(m, items, dels) {
   return { ups: ups, adds: adds, gone: gone, who: who };
 }
 /* 기획서 모양: "120*70*20, 70*50*150" / "작은 접시, 사과: 호두" */
+/* 63zc판: 크기는 cm로 적고 (소수점 OK) 저장은 예전처럼 mm — 서버 · 3D · 이미 받은 기획서는 그대로 */
+const mm2cm = v => (v === '' || v == null || !(+v)) ? '' : String(Math.round(+v) / 10);
+const cm2mm = v => { const t = String(v == null ? '' : v).replace(/,/g, '.').replace(/[^\d.]/g, ''); if (!t) return ''; const n = Math.round(parseFloat(t) * 10); return n > 0 ? n : ''; };
+const objsToCm = L => (L || []).map(o => Object.assign({}, o, { w: mm2cm(o.w), d: mm2cm(o.d), h: mm2cm(o.h) }));
+const objsToMm = L => (L || []).map(o => Object.assign({}, o, { w: cm2mm(o.w), d: cm2mm(o.d), h: cm2mm(o.h) }));
+function exhSizesCm(objs){ return (objs || []).map(o => [o.w, o.d, o.h].map(v => v ? mm2cm(v) : '?').join('*')).join(', '); }
 function exhSizes(objs) {
   return (objs || []).map(function (o) { return [o.w, o.d, o.h].map(function (v) { return v || '?'; }).join('*'); }).join(', ');
 }
@@ -2886,7 +2893,7 @@ function exhDocHTML(rec, title){
     <div class="xd-row xd-3"><div>이름: ${esc(rec.name)}</div><div>학번: ${esc(exhSnText(rec))}</div><div>기수: ${esc(rec.gen)}기</div></div>
     ${(rec.co || []).map(p => `<div class="xd-row xd-3"><div>이름: ${esc(p.name)}</div><div>학번: ${esc(exhSnText(p))}</div><div>기수: ${esc(p.gen)}기</div></div>`).join('')}
     <div class="xd-row xd-c">제목: ${esc(rec.work)}</div>
-    <div class="xd-row xd-2"><div>작품(오브제) 개수: ${(rec.objs || []).length}</div><div class="xd-c">각 작품(오브제)의 사이즈(w*d*h, mm):<small>${esc(exhSizes(rec.objs))}</small></div></div>
+    <div class="xd-row xd-2"><div>작품(오브제) 개수: ${(rec.objs || []).length}</div><div class="xd-c">각 작품(오브제)의 사이즈(w*d*h, cm):<small>${esc(exhSizesCm(rec.objs))}</small></div></div>
     <div class="xd-row xd-head">작품 설명</div>
     <div class="xd-row xd-desc">${lines.map(l => `<div>${esc(l)}</div>`).join('')}${rec.desc ? `<div class="xd-text">${esc(rec.desc)}</div>` : ''}</div>
   </article>`;
@@ -2998,7 +3005,7 @@ function exhObjRows(objs, fi){
   return objs.map((o, i) => `<div class="xo-row" data-xi="${i}">
     <input type="text" data-xo="n" maxlength="30" value="${esc(o.n)}" placeholder="작품 설명 (예: 작은 접시)" aria-label="${L} ${i+1} 작품 설명">
     <input type="text" data-xo="m" maxlength="30" value="${esc(o.m)}" placeholder="재료 (예: 호두)" aria-label="${L} ${i+1} 재료">
-    <span class="xo-size"><input type="text" inputmode="numeric" data-xo="w" value="${esc(o.w)}" placeholder="가로" aria-label="${L} ${i+1} 가로(mm)"><i>*</i><input type="text" inputmode="numeric" data-xo="d" value="${esc(o.d)}" placeholder="세로" aria-label="${L} ${i+1} 세로(mm)"><i>*</i><input type="text" inputmode="numeric" data-xo="h" value="${esc(o.h)}" placeholder="높이" aria-label="${L} ${i+1} 높이(mm)"></span>
+    <span class="xo-size"><input type="text" inputmode="decimal" data-xo="w" value="${esc(o.w)}" placeholder="가로 cm" aria-label="${L} ${i+1} 가로(cm)"><i>*</i><input type="text" inputmode="decimal" data-xo="d" value="${esc(o.d)}" placeholder="세로 cm" aria-label="${L} ${i+1} 세로(cm)"><i>*</i><input type="text" inputmode="decimal" data-xo="h" value="${esc(o.h)}" placeholder="높이 cm" aria-label="${L} ${i+1} 높이(cm)"><b class="xo-u">cm</b></span>
     <button type="button" class="icon-x" data-x="rm-obj" aria-label="${L} ${i+1} 빼기">✕</button>
   </div>`).join('');
 }
@@ -3047,9 +3054,9 @@ function exhSheetHTML(f, i, n){
       </div>`}
       ${exhCoRows(f.co || [], i)}
       <div class="xd-row xd-c"><label class="xd-wide">제목: <input type="text" ${pid('work')} data-xf="work" maxlength="60" value="${esc(f.work)}" placeholder="작품 제목"></label></div>
-      <div class="xd-row xd-2"><div><span>작품(오브제) 개수: <b class="xf-count"></b></span></div><div class="xd-c">각 작품(오브제)의 사이즈(w*d*h, mm):<small class="xf-sizes"></small></div></div>
+      <div class="xd-row xd-2"><div><span>작품(오브제) 개수: <b class="xf-count"></b></span></div><div class="xd-c">각 작품(오브제)의 사이즈(w*d*h, cm):<small class="xf-sizes"></small></div></div>
       <div class="xd-row xd-objs">
-        <div class="xd-objs-h"><b>작품(오브제) 적는 칸</b><span class="hint">크기는 mm · 기획서에는 위 개수 · 사이즈 칸과 아래 재료 줄로 들어가요</span></div>
+        <div class="xd-objs-h"><b>작품(오브제) 적는 칸</b><span class="hint"><b style="color:var(--accent)">크기는 cm</b> (소수점 OK · 예: 12.5) · 기획서에는 위 개수 · 사이즈 칸과 아래 재료 줄로 들어가요</span></div>
         ${first ? `<ul class="xd-rule">
           <li><b>작은 오브제 여러 개가 모여 한 작품</b>이 될 때만 [+ 오브제 추가]로 줄을 늘려 이 기획서에 같이 적어요. (예: 접시 · 사과 · 호박이 모여 "칼, 끌, 나무" 한 작품)</li>
           <li><b>다른 작품을 더 내고 싶으면</b> 여기에 줄을 늘리지 말고, 아래 [+ 신청서 추가]로 전시기획서를 한 장 더 붙여 주세요.</li>
@@ -3082,7 +3089,7 @@ function exhWordHTML(recs, title){
     <tr><td colspan="4" style="${B}text-align:center;font-size:22pt;padding:16pt 10pt">${esc(title || r.exhTitle || '')} 전시기획서</td></tr>
     ${[r].concat(r.co || []).map(p => `<tr><td style="${B}">이름: ${esc(p.name)}</td><td colspan="2" style="${B}">학번: ${exhIsAlum(p.sn) ? `<b style="font-size:15pt">${esc(p.gen)}기 동문</b>` : esc(p.sn)}</td><td style="${B}">기수: ${esc(p.gen)}기</td></tr>`).join('')}
     <tr><td colspan="4" style="${B}text-align:center">제목: ${esc(r.work)}</td></tr>
-    <tr><td colspan="2" style="${B}">작품(오브제) 개수: ${(r.objs || []).length}</td><td colspan="2" style="${B}text-align:center">각 작품(오브제)의 사이즈(w*d*h, mm):<br><span style="font-size:10pt">${esc(exhSizes(r.objs))}</span></td></tr>
+    <tr><td colspan="2" style="${B}">작품(오브제) 개수: ${(r.objs || []).length}</td><td colspan="2" style="${B}text-align:center">각 작품(오브제)의 사이즈(w*d*h, cm):<br><span style="font-size:10pt">${esc(exhSizesCm(r.objs))}</span></td></tr>
     <tr><td colspan="4" style="${B}text-align:center;font-size:17pt">작품 설명</td></tr>
     <tr><td colspan="4" style="${B}vertical-align:top;height:330pt">${exhMatLines(r.objs).map(x => esc(x)).join('<br>')}${r.desc ? '<br>' + esc(r.desc).replace(/\n/g, '<br>') : ''}</td></tr>
   </table>`;
@@ -3119,7 +3126,7 @@ function exhOpenForm(mode, opt){
   if (mode === 'new') Object.assign(EXM, { mode, p: { name: '', sn: '', gen: '' }, fs: [exhBlank()], dels: [], recs: [], msg: '' });
   else { const r0 = EXM.recs.find(r => !exhIsCo(r)), me = exhMe();   // 내가 대표인 장이 없으면(공동 작품자로만 들어감) 새로 붙이는 장은 내 이름으로
     Object.assign(EXM, { mode, p: Object.assign(r0 ? { name: r0.name, sn: r0.sn, gen: r0.gen } : { name: me.name, sn: me.sn, gen: me.gen }, { sn0: (r0 || me).sn, alum: exhIsAlum((r0 || me).sn) }),
-      fs: EXM.recs.map(r => ({ id: r.id, role: r.role || 'own', owner: exhIsCo(r) ? { name: r.name, sn: r.sn, gen: r.gen } : null, work: r.work, objs: clone(r.objs && r.objs.length ? r.objs : exhBlank().objs), desc: r.desc || '', co: clone(r.co || []) })), dels: [], msg: '' });
+      fs: EXM.recs.map(r => ({ id: r.id, role: r.role || 'own', owner: exhIsCo(r) ? { name: r.name, sn: r.sn, gen: r.gen } : null, work: r.work, objs: objsToCm(clone(r.objs && r.objs.length ? r.objs : exhBlank().objs)), desc: r.desc || '', co: clone(r.co || []) })), dels: [], msg: '' });
     if (opt.add) EXM.fs.push(exhBlank()); }
   renderExhibit(); exhLive();
   const at = opt.add ? EXM.fs.length - 1 : opt.rid ? Math.max(0, EXM.fs.findIndex(f => f.id === opt.rid)) : 0;
@@ -3176,7 +3183,7 @@ exV.addEventListener('submit', async e => {
   const pAlum = !edit && EXM.admin && EXM.p.alum;
   if (pAlum && (!String(EXM.p.name || '').trim() || !String(EXM.p.gen || '').replace(/\D/g, ''))){ m.className = 'msg err'; m.textContent = '동문 선배는 이름과 기수를 꼭 적어 주세요.'; return; }
   const items = EXM.fs.map(f => (f.role === 'co' ? Object.assign({}, f, f.owner) : Object.assign({}, EXM.p, f, edit ? { sn: me.sn } : pAlum ? { sn: alumKey(EXM.p) } : {})))
-    .map(f => Object.assign(f, { co: coFix(f.co) }));
+    .map(f => Object.assign(f, { co: coFix(f.co), objs: objsToMm(f.objs) }));   // 63zc판: 화면은 cm · 저장은 mm
   // 62v판: 임원진 수정에서 학번 바꾸기 (동문 ↔ 학번)
   let newSn = '';
   if (edit && EXM.admin){ const P0 = EXM.p, want = P0.alum ? exhAlumSn(P0.name, P0.gen) : String(P0.sn || '').replace(/\D/g, '');
@@ -3861,7 +3868,7 @@ function renderExhDetail(){
         ${list.length ? '<button type="button" class="btn sm ghost" data-xa="word-all">전체 Word</button><button type="button" class="btn sm ghost" data-xa="print-all">전체 인쇄</button>' : ''}</div>
       <p class="hint" style="margin:0">기획서를 누르면 펼쳐져요. 나눠 낸 단체작품은 대표 장을 펼쳐 [다른 기획서와 합치기], 마감 뒤 수정할 사람은 [이 사람만 수정 열기].</p>
       ${list.length > 1 ? `<div class="seg exh-sort" role="radiogroup" aria-label="기획서 순서">${[['at', '신청순'], ['gen', '기수순'], ['size', '크기순']].map(([k, t]) => `<button type="button" role="radio" data-xa="xsort" data-k="${k}" aria-checked="${(EXA.xsort || 'at') === k}">${t}</button>`).join('')}</div>` : ''}
-      ${(() => { const n = list.filter(exhTinyN).length; return n ? `<p class="exh-tinysum">⚠ 크기가 너무 작은 기획서 ${n}장 · cm를 mm 칸에 적은 것 같아요 · 펼쳐서 [×10으로 고치기]</p>` : ''; })()}
+      ${(() => { const n = list.filter(exhTinyN).length; return n ? `<p class="exh-tinysum">⚠ 크기가 너무 작은 기획서 ${n}장 · 단위를 잘못 적은 것 같아요 · 펼쳐서 [×10으로 고치기]</p>` : ''; })()}
       <div class="exh-list">${list.length ? list.map(r => exhItemHTML(r, exhNo(D2.list, r))).join('') : '<div class="empty">출품 신청 없음</div>'}</div>`;
     if (n === 4) return `<p class="hint" style="margin:0">전시회장 지도에 전시대 · 테이블 · 벽 걸이 자리를 그리고, 작품마다 놓을 자리를 정해요. 벽 한 곳에 여러 점 걸 수 있어요. 정한 순서가 안내 화면 · 리플렛 순서가 돼요.</p>
       <div class="actions"><button type="button" class="btn primary sm" data-xa="place">작품 배치하기</button><button type="button" class="btn sm ghost" data-xa="place-map">✎ 전시대 · 벽 그리기</button></div>`;
@@ -3969,8 +3976,8 @@ const exhTinyN = r => (r.objs || []).filter(exhTiny).length;
 function exhTinyHTML(r){
   const L = (r.objs || []).filter(exhTiny); if (!L.length) return '';
   const armed = EXA.x10 === r.id, sz = o => [o.w, o.d, o.h].map(v => +v || 0);
-  return `<div class="exh-tiny"><b>⚠ 크기가 너무 작아요 · cm로 적은 것 같아요</b>
-    ${L.map(o => `<span>${esc(o.n || '작품')} <s>${sz(o).join(' × ')} mm</s> → <b>${sz(o).map(v => v * 10).join(' × ')} mm</b></span>`).join('')}
+  return `<div class="exh-tiny"><b>⚠ 크기가 너무 작아요 · 단위를 잘못 적은 것 같아요</b>
+    ${L.map(o => `<span>${esc(o.n || '작품')} <s>${sz(o).map(v => v / 10).join(' × ')} cm</s> → <b>${sz(o).join(' × ')} cm</b></span>`).join('')}
     <div class="actions"><button type="button" class="btn sm ${armed ? 'danger armed' : 'primary'}" data-xa="x10" data-id="${esc(r.id)}">${armed ? '한 번 더 누르면 고쳐요' : '×10으로 고치기'}</button><span class="hint">정말 작은 작품이면 그대로 두세요</span></div></div>`;
 }
 function exhItemHTML(r, no){
@@ -4076,7 +4083,7 @@ exA.addEventListener('click', async e => {
     const item = { id: r.id, name: r.name, gen: r.gen, work: r.work, objs, desc: r.desc || '', co: r.co || [] };
     b.disabled = true;
     try { const d = await withLoader(api('exhAdminEdit', S.pw, EXA.id, r.sn, r.name, [item], [])); EXA.D = d; cacheSet(PWK, 'exhd_' + EXA.id, d); EXA.L = null;
-      EXA.msg = `'${r.work}' 크기를 10배로 고쳤어요 (cm → mm)`; EXA.msgCls = 'ok'; }
+      EXA.msg = `'${r.work}' 크기를 10배로 고쳤어요`; EXA.msgCls = 'ok'; }
     catch(err){ EXA.msg = exhApiMsg(err); EXA.msgCls = 'err'; }
     EXA.x10 = null; renderExhAdmin(); return;
   }
@@ -5675,7 +5682,7 @@ const TUT_STEPS = [
     enter: async () => { if (!TUT.exhId) await tutPrepExh(); if (!TUT.exhBack) TUT.exhBack = tutExhOpen(); await openExhibit(TUT.exhId); },
     hl: () => document.querySelector('#v-exhibit .exh-start'), done: () => S.view === 'exhibit' && (EXM.mode === 'new' || EXM.mode === 'view') },
   { part: 'member', title: '1. 전시기획서 쓰기', go: ['신청하기 →', '#xf-go'], ex: ['예시로 채우기', exExhForm], auto: true, waitLabel: '신청하면 넘어가요',
-    body: () => `<p>전시기획서 양식 그대로 칸을 채워요.</p><ol><li>이름 · 학번(9자리) · 기수</li><li>작품 <b>제목</b></li><li>작품(오브제)마다 설명 · 재료 · 크기(mm)</li><li>작품 설명</li></ol><p class="hint">다른 작품을 더 내려면 <b>[+ 신청서 추가]</b>로 기획서를 한 장 더 붙여요. 함께 만든 작품이면 <b>[+ 공동 작품자 추가]</b>. 다 적었으면 <b>[출품 신청하기]</b>를 눌러요.</p>`,
+    body: () => `<p>전시기획서 양식 그대로 칸을 채워요.</p><ol><li>이름 · 학번(9자리) · 기수</li><li>작품 <b>제목</b></li><li>작품(오브제)마다 설명 · 재료 · 크기(cm)</li><li>작품 설명</li></ol><p class="hint">다른 작품을 더 내려면 <b>[+ 신청서 추가]</b>로 기획서를 한 장 더 붙여요. 함께 만든 작품이면 <b>[+ 공동 작품자 추가]</b>. 다 적었으면 <b>[출품 신청하기]</b>를 눌러요.</p>`,
     enter: () => { if (S.view !== 'exhibit') return openExhibit(TUT.exhId).then(() => { if (EXM.mode === 'home') exhOpenForm('new'); }); if (EXM.mode === 'home') exhOpenForm('new'); },
     hl: () => document.querySelector('#exh-form .xd-sheet'), done: () => S.view === 'exhibit' && EXM.mode === 'view' && EXM.recs.length > 0 },
   { part: 'member', title: '1. 출품 신청이 됐어요',
