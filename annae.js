@@ -624,20 +624,33 @@ const TICO = {
   tv: '<rect x="2" y="5" width="18" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 19h6M11 16v3" stroke="currentColor" stroke-width="1.8"/>',
   row: '<rect x="2" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="8" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/>' };
 const tico = (k, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 22 22" aria-hidden="true">${TICO[k]}</svg>`;
-const MAIN_T = ['stand', 'table', 'hang', 'floor'], DECO_T = ['wall', 'cloth', 'light', 'rail', 'tv', 'door', 'exit', 'text', 'zone', 'custom', 'cone'];
+/* 63r판: 그리는 화면을 단계로 — ① 출입구 → ② 벽 세우기 → ③ 전시대(작품 올리는 것 전부) → ④ 조명 → ⑤ 꾸밈 → ⑥ 작품 배치 */
+const STEPS_T = [
+  { id: 'door', t: '출입구 정하기', ks: ['door', 'exit'] },
+  { id: 'wall', t: '벽 세우기', ks: ['wall', 'cloth'] },
+  { id: 'hold', t: '전시대 위치', ks: ['stand', 'table', 'hang', 'floor', 'cone', 'custom'], big: true },
+  { id: 'light', t: '조명 설치', ks: ['light', 'rail'] },
+  { id: 'deco', t: '꾸밈 요소', ks: ['tv', 'text', 'zone'] }
+];
+const MAIN_T = STEPS_T[2].ks, DECO_T = STEPS_T.filter(x => !x.big).flatMap(x => x.ks);
+const NUMS = ['①', '②', '③', '④', '⑤', '⑥'];
+/* ① 출입구는 벽을 세우기 시작하면 접혀요 (머리를 누르면 다시 펼쳐요) */
+function doorFolded(){ if (S.doorFold == null) S.doorFold = (S.D.map.items || []).some(it => it.k === 'wall' || it.k === 'cloth'); return S.doorFold; }
+function doorSum(){ const it = S.D.map.items || [], d = it.filter(x => x.k === 'door').length, e = it.filter(x => x.k === 'exit').length; return d || e ? `입구 ${d} · 출구 ${e}` : '아직 없어요'; }
+function drawDoorFold(){ const b = root.querySelector('[data-a="door-fold"]'), box = root.querySelector('.dt-step[data-step="door"]'); if (!b || !box) return; const f = doorFolded(); box.classList.toggle('folded', f); b.setAttribute('aria-expanded', !f); const sm = b.querySelector('.dt-sum'); if (sm) sm.textContent = f ? doorSum() : ''; }
 const SIZE_TXT = { stand: '39.5 × 39.5 cm', wall: '가로 91 cm', rail: '길이 105 cm' };
 function tabMap(){
   const D = S.D, M = D.map;
   $('#tab').innerHTML = `
   <div class="card dt${S.ordMode ? ' ord' : ''}">
     <div class="dt-l">${S.ordMode ? '<div id="orderp" class="dt-ord"></div>' : `
-      <div class="dt-sec">작품 놓는 자리</div>
-      <div class="dt-main">${MAIN_T.map(k => `<button class="dt-big" data-place="${k}" aria-pressed="false"><span class="dt-ic">${tico(k, 24)}</span><span class="dt-tx"><b>${K[k].name}</b><span>${esc(K[k].hint || '')}</span></span></button>`).join('')}</div>
-      <button class="dt-link" data-a="multi" aria-expanded="${S.multi}">${tico('row', 18)}전시대 줄로 놓기</button>
-      <div id="multi"></div>
-      <div class="dt-hr"></div>
-      <button class="dt-sec dt-fold" data-a="deco" aria-expanded="${!!S.decoOpen}">방 꾸미기 <span class="dt-car">▾</span></button>
-      <div class="dt-deco${S.decoOpen ? ' open' : ''}">${DECO_T.map(k => `<button class="dt-chip" data-place="${k}" aria-pressed="false" title="${esc(K[k].hint || '')}">${tico(k, 18)}${K[k].name}</button>`).join('')}</div>
+      ${STEPS_T.map((st, i) => `<div class="dt-step${st.id === 'door' && doorFolded() ? ' folded' : ''}" data-step="${st.id}">
+        ${st.id === 'door' ? `<button class="dt-sec dt-fold" data-a="door-fold" aria-expanded="${!doorFolded()}"><i>${NUMS[i]}</i>${st.t}<span class="dt-sum">${doorFolded() ? doorSum() : ''}</span><span class="dt-car2">▾</span></button>` : `<div class="dt-sec"><i>${NUMS[i]}</i>${st.t}</div>`}
+        ${st.big ? `<div class="dt-main">${st.ks.map(k => `<button class="dt-big" data-place="${k}" aria-pressed="false"><span class="dt-ic">${tico(k, 24)}</span><span class="dt-tx"><b>${K[k].name}</b><span>${esc(K[k].hint || '')}</span></span></button>`).join('')}</div>`
+          : `<div class="dt-deco open">${st.ks.map(k => `<button class="dt-chip" data-place="${k}" aria-pressed="false" title="${esc(K[k].hint || '')}">${tico(k, 18)}${K[k].name}</button>`).join('')}</div>`}
+      </div>`).join('')}
+      <div class="dt-step" data-step="works"><div class="dt-sec"><i>${NUMS[5]}</i>작품 배치</div>
+        <button class="dt-go" data-a="go-place">작품 배치하러 가기 →</button></div>
       <div class="dt-hr"></div>
       <button class="dt-clear" data-a="clear-all">전체 지우기</button>`}
     </div>
@@ -654,7 +667,7 @@ function tabMap(){
     </div>
   </div>
   ${S.ordMode ? '' : '<div class="card" id="orderp"></div>'}`;
-  drawMulti(); drawMap(true); drawSel(); drawOrder();
+  drawMap(true); drawSel(); drawOrder();
   $('#mapbox').addEventListener('scroll', () => requestAnimationFrame(drawTb), { passive: true });
 }
 function drawTools(){
@@ -662,7 +675,7 @@ function drawTools(){
   const pb = $('#placebar'); if (pb){ pb.hidden = !S.place;
     if (S.place) pb.innerHTML = `${tico(S.place, 18)}<span><b>${K[S.place].name}</b> · 놓을 곳을 눌러요</span>${dimOf(S.place).w !== dimOf(S.place).h ? `<button data-a="place-rot" class="pb-rot" title="R 키">↻ ${S.placeRot ? '세로' : '가로'}</button>` : ''}<button data-a="place-stop">그만 놓기</button>`; }
   const g = $('#mapguide'); if (g){ const none = !S.D.map.items.some(it => HOLDS(it.k)); g.hidden = !(none && !S.place && !S.pick);
-    if (!g.hidden) g.innerHTML = `<b>이렇게 시작해요</b><span><i>1</i>왼쪽 위 <b>[전시대]</b>를 골라요</span><span><i>2</i>지도에서 <b>놓을 곳을 눌러요</b></span><span><i>3</i>놓은 걸 누르면 돌리기 · 복사 · 지우기</span>`; }
+    if (!g.hidden) g.innerHTML = `<b>이렇게 시작해요</b><span><i>1</i>왼쪽 <b>① 출입구</b>부터 차례로 골라요</span><span><i>2</i>지도에서 <b>놓을 곳을 눌러요</b></span><span><i>3</i>놓은 걸 누르면 돌리기 · 복사 · 지우기</span>`; }
 }
 function drawTb(){
   const tb = $('#seltb'), svg = $('#map'), wrap = root.querySelector('.mapwrap'); if (!tb || !svg || !wrap) return;
@@ -1449,6 +1462,7 @@ function wire(){
         return toast(`${n}개 지웠어요 · 입구 · 출구는 남겼어요 · ↶로 되돌려요`);
       }
       if (k === 'multi'){ S.multi = !S.multi; a.setAttribute('aria-expanded', S.multi); return drawMulti(); }
+      if (k === 'door-fold'){ S.doorFold = !doorFolded(); return drawDoorFold(); }
       if (k === 'deco'){ S.decoOpen = !S.decoOpen; a.setAttribute('aria-expanded', S.decoOpen); const dd = root.querySelector('.dt-deco'); if (dd) dd.classList.toggle('open', S.decoOpen); return; }
       if (k === 'place-stop'){ S.place = null; return drawMap(); }
       if (k === 'place-rot') return placeRotate();
@@ -1485,7 +1499,7 @@ function wire(){
     const ph = t.closest('#plmap .hit'); if (ph){ if (S.plPick) return plDrop(S.plPick, ph.dataset.id); S.plSheet = { k: 'hold', h: ph.dataset.id }; return tabPlace(); }
     const pr = t.closest('.pl-drag'); if (pr){ if (plDragJustEnded) return; S.plPick = S.plPick === pr.dataset.wid ? null : pr.dataset.wid; return tabPlace(); }
     const dh = S.plPick && t.closest('[data-drop-h]'); if (dh && !t.closest('[data-pl]')) return plDrop(S.plPick, dh.dataset.dropH);
-    const pl = t.closest('[data-place]'); if (pl){ const k = pl.dataset.place; if (S.place !== k) S.placeRot = false; S.place = S.place === k ? null : k; S.sel = null; S.msel = []; S.pick = null; drawMap(); drawSel(); return; }
+    const pl = t.closest('[data-place]'); if (pl){ const k = pl.dataset.place; if (S.place !== k) S.placeRot = false; if ((k === 'wall' || k === 'cloth') && !doorFolded()){ S.doorFold = true; drawDoorFold(); } S.place = S.place === k ? null : k; S.sel = null; S.msel = []; S.pick = null; drawMap(); drawSel(); return; }
     const add = t.closest('[data-add]'); if (add){ addItem(add.dataset.add); if (HOLDS(add.dataset.add)) toast('놓았어요. 작품은 [작품 배치로]에서 골라도 돼요'); return; }
     const z = t.closest('[data-z]'); if (z){ const box = $('#mapbox'), v = +z.dataset.z, old = S.zoom, cxr = (box.scrollLeft + box.clientWidth / 2) / (box.scrollWidth || 1), cyr = (box.scrollTop + box.clientHeight / 2) / (box.scrollHeight || 1);
       S.zoom = v === 0 ? 1 : Math.max(1, Math.min(6, +(old * (v > 0 ? 1.5 : 1 / 1.5)).toFixed(2))); drawMap();
@@ -1933,7 +1947,13 @@ select.inp{appearance:auto}
 .dt-sec{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
 .dt-fold{border:0;background:none;padding:0;text-align:left;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:4px;min-height:28px}
 .dt-car{display:none}
-.dt-main{display:flex;flex-direction:column;gap:10px}
+.dt-step{display:flex;flex-direction:column;gap:10px}.dt-step+.dt-step{border-top:1px solid var(--line);padding-top:14px}
+.dt-sec i{font-style:normal;color:var(--accent);margin-right:5px;font-size:13px}
+.dt-fold{width:100%}.dt-sum{margin-left:auto;font-weight:600;letter-spacing:0;color:var(--muted);font-size:12px}.dt-car2{margin-left:6px;transition:transform .15s}
+.dt-step.folded .dt-car2{transform:rotate(-90deg)}.dt-step.folded>:not(.dt-fold){display:none}
+.dt-go{border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font:inherit;font-size:14px;font-weight:700;padding:11px 14px;cursor:pointer;text-align:left}
+.dt-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dt-main .dt-big{flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px}.dt-main .dt-big .dt-ic{width:34px;height:34px}.dt-main .dt-big .dt-tx span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11.5px}
 .dt-big{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:18px;padding:10px 14px 10px 10px;background:var(--card);color:var(--ink);box-shadow:0 5px 16px var(--shd),0 0 0 1px var(--line);cursor:pointer;font:inherit}
 .dt-big .dt-ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--soft);display:grid;place-items:center}
 .dt-big .dt-tx{display:flex;flex-direction:column;gap:1px;min-width:0}.dt-big b{font-size:15px}.dt-big .dt-tx span{font-size:12px;color:var(--muted)}
@@ -1963,8 +1983,8 @@ svg .rsz{fill:#fff;stroke:var(--plhi);stroke-width:2;vector-effect:non-scaling-s
 .seltb i{width:1px;height:20px;background:var(--line);margin:0 2px}
 .seltb button{border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:var(--ink);padding:8px 10px;cursor:pointer;min-height:36px}.seltb button.red{color:var(--red)}
 .tb-n{width:58px;border:0;border-radius:8px;background:var(--soft);padding:6px 6px;font:inherit;font-size:13px;font-weight:700;color:var(--ink);text-align:center}
-@media (max-width:860px){ .card.dt{grid-template-columns:minmax(0,1fr);gap:12px} .dt-l{position:static} .dt-main{flex-direction:row;gap:6px} .dt-big{flex-direction:column;gap:4px;padding:10px 4px 9px;text-align:center;justify-content:center} .dt-big .dt-ic{width:auto;height:auto;background:none!important} .dt-big .dt-tx span{display:none} .dt-big b{font-size:12.5px} .dt-car{display:inline} .dt-deco{display:none} .dt-deco.open{display:flex} .dt-hr{display:none} }
-@container (max-width:860px){ .card.dt{grid-template-columns:minmax(0,1fr);gap:12px} .dt-l{position:static} .dt-main{flex-direction:row;gap:6px} .dt-big{flex-direction:column;gap:4px;padding:10px 4px 9px;text-align:center;justify-content:center} .dt-big .dt-ic{width:auto;height:auto;background:none!important} .dt-big .dt-tx span{display:none} .dt-big b{font-size:12.5px} .dt-car{display:inline} .dt-deco{display:none} .dt-deco.open{display:flex} .dt-hr{display:none} }
+@media (max-width:860px){ .card.dt{grid-template-columns:minmax(0,1fr);gap:12px} .dt-l{position:static} .dt-main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px} .dt-big{flex-direction:column;gap:4px;padding:10px 4px 9px;text-align:center;justify-content:center} .dt-big .dt-ic{width:auto;height:auto;background:none!important} .dt-big .dt-tx span{display:none} .dt-big b{font-size:12.5px} .dt-car{display:inline} .dt-deco{display:flex} .dt-hr{display:none} }
+@container (max-width:860px){ .card.dt{grid-template-columns:minmax(0,1fr);gap:12px} .dt-l{position:static} .dt-main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px} .dt-big{flex-direction:column;gap:4px;padding:10px 4px 9px;text-align:center;justify-content:center} .dt-big .dt-ic{width:auto;height:auto;background:none!important} .dt-big .dt-tx span{display:none} .dt-big b{font-size:12.5px} .dt-car{display:inline} .dt-deco{display:flex} .dt-hr{display:none} }
 .tl{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;min-height:34px}
 .tl:hover{border-color:var(--ink)}
 .tl[aria-expanded="true"]{background:var(--soft);border-color:var(--ink)}
