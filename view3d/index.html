@@ -37,6 +37,19 @@ button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);bord
 .steps button{flex:none;border-radius:999px;padding:6px 12px;font-weight:600}.steps b{font-weight:700;margin-right:4px}
 .sinfo{position:absolute;left:12px;top:12px;max-width:min(420px,calc(100% - 24px));background:var(--card);border-radius:12px;box-shadow:0 6px 20px rgba(20,30,25,.14);padding:10px 12px;font-size:13px;line-height:1.55;display:flex;flex-direction:column;gap:4px;z-index:3}
 .sinfo .sh{display:flex;align-items:center;gap:8px}.sinfo .sh b{flex:1;font-size:14px}.sinfo .sh button{padding:4px 10px;font-size:12px}.sinfo span{color:var(--muted)}
+.ck{display:flex;flex-direction:column;gap:2px;margin-top:6px;border-top:1px solid var(--line);padding-top:8px;max-height:34vh;overflow:auto}
+.ck>b{font-size:12.5px;color:var(--accent);margin-bottom:2px}
+.ckr{display:flex;align-items:baseline;gap:8px;padding:5px 2px;border-radius:8px;cursor:pointer}.ckr input{accent-color:#2d5a46;width:17px;height:17px;flex:none;transform:translateY(3px)}
+.ckr b{font-weight:600;font-size:13px;flex:none}.ckr span{font-size:12px}.ckr.done b,.ckr.done span{text-decoration:line-through;opacity:.55}
+.steps button.ok b::after{content:'✓';margin-left:3px;color:#7fb08f}
+.ckerr{font-size:11.5px;color:#b3402f}
+.print{display:none}
+@page{size:A4 landscape;margin:10mm}
+@media print{html,body{height:auto;overflow:visible;background:#fff}.app{display:none!important}.print{display:block!important;color:#1d2420}
+  .pr-h{display:flex;align-items:baseline;gap:12px;border-bottom:1.5px solid #2d5a46;padding-bottom:4mm;margin-bottom:4mm}.pr-h b{font-size:16pt}.pr-h span{font-size:9pt;color:#5b665e}
+  .pr-b{display:grid;grid-template-columns:1fr 92mm;gap:6mm}.pr-b svg{width:100%;height:auto;max-height:160mm}
+  .pr-t{border-collapse:collapse;width:100%;font-size:8.5pt}.pr-t th,.pr-t td{border:.6pt solid #cfd6cf;padding:1.4mm 1.6mm;text-align:left;vertical-align:top}.pr-t th{background:#eef2ee;font-weight:700}.pr-t td:nth-child(2),.pr-t td:nth-child(5){white-space:nowrap}
+  .pr-sum{margin-top:4mm;font-size:8.5pt;line-height:1.7}.pr-sum b{color:#2d5a46}.pr-note{margin-top:3mm;font-size:7.5pt;color:#5b665e}}
 .lbl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl span{position:absolute;left:0;top:0;background:rgba(251,251,248,.94);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:2px 7px;font-size:11.5px;font-weight:600;line-height:1.35;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(20,30,25,.12)}
 .lbl span.dim{background:#2d5a46;color:#fff;border-color:#2d5a46;pointer-events:auto;cursor:pointer;font-weight:700;z-index:1}.lbl span.dim i{font-style:normal;font-weight:700;margin-left:6px;padding-left:6px;border-left:1px solid rgba(255,255,255,.35)}
@@ -49,10 +62,11 @@ button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);bord
 <body>
 <div class="app">
   <header class="top"><img src="../logo.png" alt="목방"><div class="tt"><b id="title">입체로 둘러보기</b><span>입간판 · 천 2 m · 전시대 89 cm · 긴 테이블 70 cm</span></div>
-    <div class="vw"><button data-v="iso" aria-pressed="true">비스듬히</button><button data-v="top" aria-pressed="false">위에서</button><button data-v="eye" aria-pressed="false">입구에서</button><button data-dim aria-pressed="false" class="dimb">📏 수치 보기</button></div></header>
+    <div class="vw"><button data-v="iso" aria-pressed="true">비스듬히</button><button data-v="top" aria-pressed="false">위에서</button><button data-v="eye" aria-pressed="false">입구에서</button><button data-dim aria-pressed="false" class="dimb">📏 수치 보기</button><button data-print>🖨 도면</button></div></header>
   <nav class="steps" id="steps" aria-label="설치 순서"></nav>
   <div class="cv" id="cv"><div class="lbl" id="lbl"></div><div class="sinfo" id="sinfo" hidden></div><p class="msg" id="msg">불러오는 중…</p><div class="card" id="card" hidden></div><p class="tip" id="tip"></p></div>
 </div>
+<div id="print" class="print" hidden></div>
 <script src="../config.js"></script>
 <script>
 (function(){
@@ -200,11 +214,11 @@ function stepInfo(i){
   return [parts.length ? parts.join(' · ') : '이 단계는 놓을 게 없어요', tip];
 }
 function drawSteps(){
-  $('#steps').innerHTML = STEPS.map((s, i) => `<button data-st="${i}" aria-pressed="${STEP === i}"><b>${NUMS[i]}</b>${s.t}</button>`).join('') + `<button data-st="${ALL}" aria-pressed="${STEP >= ALL}">전체 보기</button>`;
+  $('#steps').innerHTML = STEPS.map((s, i) => `<button data-st="${i}" aria-pressed="${STEP === i}"${stepDone(i) ? ' class="ok"' : ''}><b>${NUMS[i]}</b>${s.t}</button>`).join('') + `<button data-st="${ALL}" aria-pressed="${STEP >= ALL}">전체 보기</button>`;
   const el = $('#sinfo');
   if (STEP >= ALL){ el.hidden = true; return; }
   const [a, b] = stepInfo(STEP);
-  el.innerHTML = `<div class="sh"><b>${NUMS[STEP]} ${STEPS[STEP].t}</b>${STEP > 0 ? '<button data-sn="-1">← 이전</button>' : ''}${STEP < LAST ? '<button data-sn="1">다음 →</button>' : '<button data-sn="9">전체 보기</button>'}</div><div>${esc(a)}</div><span>${esc(b)}</span>`;
+  el.innerHTML = `<div class="sh"><b>${NUMS[STEP]} ${STEPS[STEP].t}</b>${STEP > 0 ? '<button data-sn="-1">← 이전</button>' : ''}${STEP < LAST ? '<button data-sn="1">다음 →</button>' : '<button data-sn="9">전체 보기</button>'}</div><div>${esc(a)}</div><span>${esc(b)}</span>${checkHTML(STEP)}`;
   el.hidden = false;
 }
 function setStep(i){ STEP = Math.max(0, Math.min(ALL, i)); V.sel = null; $('#card').hidden = true; drawSteps(); build(); const b = $('#steps').querySelector(`[data-st="${STEP}"]`); if (b) b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
@@ -266,6 +280,79 @@ function buildDims(box){
   // 방 크기
   [[`가로 ${m1(M.W)}`, M.W / 2, 0, M.H + 40], [`세로 ${m1(M.H)}`, -70, 0, M.H / 2]].forEach(([tx, x, y, z]) => {
     const el = document.createElement('span'); el.className = 'room'; el.textContent = tx; box.appendChild(el); V.lbls.push({ el, id: 'room' + tx, p: new T.Vector3(x, y, z), dim: 1 }); });
+}
+
+/* 63zb판: 설치 체크리스트 — 링크 받은 사람끼리 같이 봐요 (서버 ga3dCheck) */
+let CHK = {}, CHKERR = '';
+function lightsOn(runs){
+  runs.forEach(R => R.lights = 0); let other = 0;
+  M.items.filter(it => it.k === 'light').forEach(it => { const cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+    let best = null, bd = 1e9; runs.forEach(R => { const along = R.hor ? cx : cy, perp = Math.abs((R.hor ? cy : cx) - R.c); if (along < R.a - 30 || along > R.b + 30) return; if (perp < bd){ bd = perp; best = R; } });
+    if (best && bd <= 90) best.lights++; else other++; });
+  return other;
+}
+function decoName(it){ if (HOLDS(it.k)) return placeName(it); const same = M.items.filter(x => x.k === it.k); return same.length > 1 ? `${KN[it.k]} ${same.indexOf(it) + 1}` : KN[it.k]; }
+function checkItems(i){
+  const runs = wallRuns(), ro = railsOn(runs), lo = lightsOn(runs), L = [];
+  if (i === 0) M.items.filter(x => x.k === 'door' || x.k === 'exit').forEach(x => L.push({ key: 'e' + x.id, t: decoName(x), s: '자리 비워 두기' }));
+  if (i === 1) runs.filter(R => R.walls).forEach(R => L.push({ key: 'w' + R.n, t: `벽 ${R.n}`, s: `입간판 ${R.walls}개 · ${m1(R.len)}` }));
+  if (i === 2) runs.filter(R => R.cloths).forEach(R => L.push({ key: 'c' + R.n, t: `벽 ${R.n}`, s: `천 ${R.cloths}장 · ${m1(R.cl)}` }));
+  if (i === 3){ runs.filter(R => R.rails).forEach(R => L.push({ key: 'r' + R.n, t: `벽 ${R.n}`, s: `레일 ${R.rails}개` })); if (ro) L.push({ key: 'r0', t: '벽 밖', s: `레일 ${ro}개` }); }
+  if (i === 4) M.items.filter(x => STEPS[4].ks.includes(x.k) && x.k !== 'text').forEach(x => L.push({ key: 's' + x.id, t: decoName(x), s: (x.ws || []).length ? labelText(x) : '' }));
+  if (i === 5){ runs.filter(R => R.lights).forEach(R => L.push({ key: 'l' + R.n, t: `벽 ${R.n} 쪽`, s: `조명 ${R.lights}개` })); if (lo) L.push({ key: 'l0', t: '그 밖', s: `조명 ${lo}개` }); }
+  if (i === 6) M.items.filter(x => HOLDS(x.k) && (x.ws || []).length).forEach(x => L.push({ key: 'p' + x.id, t: decoName(x), s: labelText(x) }));
+  return L.filter(x => /^[a-z][a-z0-9]{0,24}$/.test(x.key));
+}
+const stepDone = i => { const L = checkItems(i); return L.length > 0 && L.every(x => CHK[x.key]); };
+function checkHTML(i){
+  const L = checkItems(i); if (!L.length) return '';
+  const n = L.filter(x => CHK[x.key]).length;
+  return `<div class="ck"><b>설치 체크 ${n} / ${L.length}</b>${L.map(x => `<label class="ckr${CHK[x.key] ? ' done' : ''}"><input type="checkbox" data-ck="${x.key}"${CHK[x.key] ? ' checked' : ''}><b>${esc(x.t)}</b><span>${esc(x.s)}</span></label>`).join('')}${CHKERR ? `<span class="ckerr">${esc(CHKERR)}</span>` : ''}</div>`;
+}
+async function loadChecks(){ try { const d = await api('ga3dChecks', SID); const nx = (d && d.c) || {}; if (JSON.stringify(nx) !== JSON.stringify(CHK)){ CHK = nx; drawSteps(); } } catch(e){} }
+async function setCheck(key, on){
+  if (on) CHK[key] = 1; else delete CHK[key]; CHKERR = ''; drawSteps();
+  try { const d = await api('ga3dCheck', SID, key, on); CHK = (d && d.c) || CHK; }
+  catch(e){ if (on) delete CHK[key]; else CHK[key] = 1; CHKERR = '저장하지 못했어요 · ' + e.message; }
+  drawSteps();
+}
+
+/* 63zb판: 설치 도면 인쇄 — 위에서 본 평면 + 벽 표 (A4 가로) */
+function planSVG(runs){
+  const W = M.W, H = M.H, pad = 70, s = v => Math.round(v * 10) / 10, out = [];
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2}" font-family="IBM Plex Sans KR, Apple SD Gothic Neo, sans-serif">`);
+  for (let x = 100; x < W; x += 100) out.push(`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#edf0ec" stroke-width="2"/>`);
+  for (let y = 100; y < H; y += 100) out.push(`<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#edf0ec" stroke-width="2"/>`);
+  out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#1d2420" stroke-width="6"/>`);
+  const rect = (it, f, st, sw) => { const T = it.r ? ` transform="rotate(${it.r} ${s(it.x + it.w / 2)} ${s(it.y + it.h / 2)})"` : ''; return `<rect x="${s(it.x)}" y="${s(it.y)}" width="${s(it.w)}" height="${s(it.h)}" fill="${f}" stroke="${st}" stroke-width="${sw}"${T}/>`; };
+  M.items.forEach(it => {
+    if (it.k === 'cloth') out.push(rect(it, '#2b2f2c', 'none', 0));
+    else if (it.k === 'wall') out.push(rect(it, '#9aa29e', 'none', 0));
+    else if (it.k === 'rail') out.push(rect(it, '#c99700', 'none', 0));
+    else if (it.k === 'stand' || it.k === 'table' || it.k === 'custom' || it.k === 'tv') out.push(rect(it, it.k === 'tv' ? '#1d211f' : '#fff', '#5b665e', 2));
+    else if (it.k === 'hang') out.push(rect(it, '#bcd3c1', '#2d5a46', 1.5));
+    else if (it.k === 'floor' || it.k === 'cone') out.push(`<ellipse cx="${s(it.x + it.w / 2)}" cy="${s(it.y + it.h / 2)}" rx="${s(it.w / 2)}" ry="${s(it.h / 2)}" fill="${it.k === 'cone' ? '#dbe8de' : '#fff'}" stroke="#2d5a46" stroke-width="2"/>`);
+    else if (it.k === 'door' || it.k === 'exit'){ out.push(rect(it, it.k === 'door' ? '#2d5a46' : '#9aa29e', 'none', 0)); const hor = it.w >= it.h; out.push(`<text x="${s(it.x + it.w / 2 + (hor ? 0 : (it.x < W / 2 ? 34 : -34)))}" y="${s(it.y + it.h / 2 + (hor ? (it.y < H / 2 ? 34 : -22) : 6))}" font-size="22" font-weight="700" fill="#2d5a46" text-anchor="middle">${it.k === 'door' ? '입구' : '출구'}</text>`); }
+  });
+  runs.forEach(R => { const [mx, my] = R.mid, off = 26, x = R.hor ? mx : mx + (mx < W / 2 ? off : -off), y = R.hor ? my + (my < H / 2 ? off : -off) : my;
+    out.push(`<g><circle cx="${s(x)}" cy="${s(y)}" r="19" fill="#2d5a46"/><text x="${s(x)}" y="${s(y + 7)}" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">${R.n}</text></g>`); });
+  out.push(`<text x="${W / 2}" y="${H + 48}" font-size="24" fill="#1d2420" text-anchor="middle">가로 ${m1(W)}</text><text x="${-40}" y="${H / 2}" font-size="24" fill="#1d2420" text-anchor="middle" transform="rotate(-90 ${-40} ${H / 2})">세로 ${m1(H)}</text>`);
+  out.push('</svg>'); return out.join('');
+}
+function printPlan(){
+  const runs = wallRuns(), other = railsOn(runs), cnt = k => M.items.filter(x => x.k === k).length;
+  const cl = M.items.filter(x => x.k === 'cloth').reduce((a, x) => a + Math.max(x.w, x.h), 0), today = new Date();
+  $('#print').innerHTML = `<div class="pr-h"><b>${esc($('#title').textContent)} · 설치 도면</b><span>${today.getFullYear()}. ${today.getMonth() + 1}. ${today.getDate()} 기준 · 위에서 본 모습 · 숫자는 벽 번호</span></div>
+    <div class="pr-b"><div>${planSVG(runs)}</div><div>
+      <table class="pr-t"><thead><tr><th>벽</th><th>길이</th><th>시작 (왼쪽 · 위쪽 끝에서)</th><th>입간판</th><th>천</th><th>레일</th></tr></thead><tbody>
+      ${runs.map(R => `<tr><td><b>${R.n}</b> ${R.hor ? '가로' : '세로'}</td><td><b>${m1(R.len)}</b></td><td>${m1(R.x0)} · ${m1(R.y0)}</td><td>${R.walls || '-'}</td><td>${R.cloths ? `${R.cloths}장 ${m1(R.cl)}` : '-'}</td><td>${R.rails || '-'}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="pr-sum"><b>모두</b> 입간판 ${cnt('wall')}개 · 천 ${cnt('cloth')}장 ${m1(cl)} (높이 2 m = ${Math.round(cl / 100 * 2 * 10) / 10} ㎡)<br>
+        전구 레일 ${cnt('rail')}개${other ? ` (벽 밖 ${other})` : ''} · 조명 ${cnt('light')}개<br>
+        전시대 ${cnt('stand')} · 긴 테이블 ${cnt('table')} · 벽 걸이 ${cnt('hang')} · 바닥 자리 ${cnt('floor')}${cnt('cone') ? ` · 트리 ${cnt('cone')}` : ''}${cnt('tv') ? ` · TV ${cnt('tv')}` : ''}</div>
+      <div class="pr-note">설치 순서: ① 입구 → ② 입간판 → ③ 천 → ④ 조명 레일 → ⑤ 전시대 · 꾸밈 → ⑥ 조명 → ⑦ 작품 배치<br>입간판 · 천 높이 2 m · 전시대 89 cm · 긴 테이블 70 cm · 시작 위치는 도면 왼쪽 끝 · 위쪽 끝에서 잰 거리</div>
+    </div></div>`;
+  setTimeout(() => window.print(), 60);
 }
 
 /* 63s판: 작품 이름표 — 자리 위에 떠 있어요 (화면 밖 · 겹치는 뒤쪽은 숨겨요) */
@@ -346,8 +433,10 @@ function wire(){
   document.querySelector('.vw').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return;
     view(b.dataset.v); });
   $('#card').addEventListener('click', e => { if (e.target.closest('[data-x]')) showCard(null); });
+  document.querySelector('[data-print]').addEventListener('click', printPlan);
   document.querySelector('[data-dim]').addEventListener('click', e => { DIM = !DIM; e.currentTarget.setAttribute('aria-pressed', DIM); $('#card').hidden = true; build(); });
   $('#steps').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) setStep(+b.dataset.st); });
+  $('#sinfo').addEventListener('change', e => { const c = e.target.closest('[data-ck]'); if (c) setCheck(c.dataset.ck, c.checked); });
   $('#sinfo').addEventListener('click', e => { const b = e.target.closest('[data-sn]'); if (b) setStep(b.dataset.sn === '9' ? ALL : STEP + +b.dataset.sn); });
   new ResizeObserver(resize).observe(V.cv);
 }
@@ -369,6 +458,7 @@ async function start(){
   Object.assign(V, { T, rd, sc, cam: camera, world, cv, pick: [], groups: {}, ray: new T.Raycaster(), gp: new T.Plane(new T.Vector3(0, 1, 0), 0), orb: { th: 0, ph: 1, r: 1000, tx: 0, ty: 0, tz: 0 } });
   $('#tip').textContent = TOUCH ? '한 손가락 = 돌려 보기 · 두 손가락 = 확대 · 밀기 · 두 번 톡 = 그곳으로 · 이름표 = 들어갈 작품 · 자리를 누르면 자세히' : '끌기 = 돌려 보기 · 오른쪽 끌기 = 밀어 보기 · 휠 = 확대 · 두 번 누르기 = 그곳으로 · 이름표 = 들어갈 작품 · 자리를 누르면 자세히 · W A S D 움직이기';
   wire(); drawSteps(); build(); resize(); view('iso');
+  loadChecks(); setInterval(() => { if (document.visibilityState === 'visible') loadChecks(); }, 20000);   // 63zb판: 다른 사람 체크도 20초마다
 }
 start();
 })();

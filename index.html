@@ -1536,6 +1536,9 @@ body.mobile-sim .wrap .stackcol>.top,body.mobile-sim .wrap .stackcol>.toolbar,bo
 /* 61판: 단체작품 체크 */
 .exh-item{position:relative}
 .exh-item .exh-ih{padding-right:112px}
+.exh-warn{color:#b3402f;font-weight:700}
+.exh-tinysum{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fbeee9;color:#8a3a2a;font-size:13px;font-weight:600}
+.exh-tiny{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;background:#fbeee9;color:#5a2a20;font-size:13px;margin-bottom:12px}.exh-tiny>b{color:#8a3a2a}.exh-tiny s{opacity:.6}.exh-tiny .actions{margin-top:6px;display:flex;align-items:center;gap:10px}
 .exh-grp{position:absolute;right:40px;top:14px;z-index:1;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);cursor:pointer;background:var(--surface);padding:4px 8px;border:1px solid var(--line);border-radius:999px}
 .exh-grp input{margin:0;width:15px;height:15px;accent-color:var(--accent)}
 .exh-item.grp .exh-grp{color:var(--accent);border-color:var(--accent);font-weight:700}
@@ -3858,6 +3861,7 @@ function renderExhDetail(){
         ${list.length ? '<button type="button" class="btn sm ghost" data-xa="word-all">전체 Word</button><button type="button" class="btn sm ghost" data-xa="print-all">전체 인쇄</button>' : ''}</div>
       <p class="hint" style="margin:0">기획서를 누르면 펼쳐져요. 나눠 낸 단체작품은 대표 장을 펼쳐 [다른 기획서와 합치기], 마감 뒤 수정할 사람은 [이 사람만 수정 열기].</p>
       ${list.length > 1 ? `<div class="seg exh-sort" role="radiogroup" aria-label="기획서 순서">${[['at', '신청순'], ['gen', '기수순'], ['size', '크기순']].map(([k, t]) => `<button type="button" role="radio" data-xa="xsort" data-k="${k}" aria-checked="${(EXA.xsort || 'at') === k}">${t}</button>`).join('')}</div>` : ''}
+      ${(() => { const n = list.filter(exhTinyN).length; return n ? `<p class="exh-tinysum">⚠ 크기가 너무 작은 기획서 ${n}장 · cm를 mm 칸에 적은 것 같아요 · 펼쳐서 [×10으로 고치기]</p>` : ''; })()}
       <div class="exh-list">${list.length ? list.map(r => exhItemHTML(r, exhNo(D2.list, r))).join('') : '<div class="empty">출품 신청 없음</div>'}</div>`;
     if (n === 4) return `<p class="hint" style="margin:0">전시회장 지도에 전시대 · 테이블 · 벽 걸이 자리를 그리고, 작품마다 놓을 자리를 정해요. 벽 한 곳에 여러 점 걸 수 있어요. 정한 순서가 안내 화면 · 리플렛 순서가 돼요.</p>
       <div class="actions"><button type="button" class="btn primary sm" data-xa="place">작품 배치하기</button><button type="button" class="btn sm ghost" data-xa="place-map">✎ 전시대 · 벽 그리기</button></div>`;
@@ -3959,6 +3963,16 @@ function exhSorted(L){
     : by === 'size' ? (x, y) => (exhVol(y) - exhVol(x)) || at(x, y) : at);
 }
 const exhNo = (L, r) => (L || []).slice().sort((x, y) => String(x.at).localeCompare(String(y.at))).indexOf(r) + 1;
+/* 63zb판: 크기 단위 실수 잡기 — 가장 긴 변이 4 cm(40 mm)도 안 되면 cm로 적은 걸로 보고 알려 줘요 */
+const exhTiny = o => { const m = Math.max(+o.w || 0, +o.d || 0, +o.h || 0); return m > 0 && m < 40; };
+const exhTinyN = r => (r.objs || []).filter(exhTiny).length;
+function exhTinyHTML(r){
+  const L = (r.objs || []).filter(exhTiny); if (!L.length) return '';
+  const armed = EXA.x10 === r.id, sz = o => [o.w, o.d, o.h].map(v => +v || 0);
+  return `<div class="exh-tiny"><b>⚠ 크기가 너무 작아요 · cm로 적은 것 같아요</b>
+    ${L.map(o => `<span>${esc(o.n || '작품')} <s>${sz(o).join(' × ')} mm</s> → <b>${sz(o).map(v => v * 10).join(' × ')} mm</b></span>`).join('')}
+    <div class="actions"><button type="button" class="btn sm ${armed ? 'danger armed' : 'primary'}" data-xa="x10" data-id="${esc(r.id)}">${armed ? '한 번 더 누르면 고쳐요' : '×10으로 고치기'}</button><span class="hint">정말 작은 작품이면 그대로 두세요</span></div></div>`;
+}
 function exhItemHTML(r, no){
   const open = !!EXA.open[r.id]; const armed = EXA.armed === r.id;
   const grp = ((EXA.steps || {}).grp || []).includes(r.id);
@@ -3966,9 +3980,9 @@ function exhItemHTML(r, no){
     <label class="exh-grp"><input type="checkbox" data-xgrp="${esc(r.id)}" ${grp ? 'checked' : ''}>단체작품</label>
     <button type="button" class="exh-ih" data-xa="toggle" data-id="${esc(r.id)}" aria-expanded="${open}">
       <span class="exh-no num">${no}</span>
-      <span class="grow"><b>${esc(r.work)}</b><span class="c-meta"><span>${esc(r.name)}${(r.co || []).length ? ` 외 ${r.co.length}명` : ''}</span><span class="num">${esc(exhIsAlum(r.sn) ? '동문' : r.sn)}</span><span>${esc(r.gen)}기</span><span>작품(오브제) ${(r.objs || []).length}개</span><span class="hint">${esc(r.upd && r.upd !== r.at ? r.upd + ' 수정' : r.at + ' 신청')}</span></span></span>
+      <span class="grow"><b>${esc(r.work)}</b><span class="c-meta"><span>${esc(r.name)}${(r.co || []).length ? ` 외 ${r.co.length}명` : ''}</span><span class="num">${esc(exhIsAlum(r.sn) ? '동문' : r.sn)}</span><span>${esc(r.gen)}기</span><span>작품(오브제) ${(r.objs || []).length}개</span>${exhTinyN(r) ? '<span class="exh-warn">⚠ 크기 확인</span>' : ''}<span class="hint">${esc(r.upd && r.upd !== r.at ? r.upd + ' 수정' : r.at + ' 신청')}</span></span></span>
       <span class="exh-caret" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
-    ${open ? `<div class="exh-ib">${exhDocHTML(r)}
+    ${open ? `<div class="exh-ib">${exhTinyHTML(r)}${exhDocHTML(r)}
       ${exhPassHTML(r)}
       ${exhMergeHTML(r)}
       <div class="actions"><button type="button" class="btn sm primary" data-xa="aedit" data-id="${esc(r.id)}">기획서 수정</button><button type="button" class="btn sm" data-xa="merge" data-id="${esc(r.id)}" aria-expanded="${!!(EXA.merge && EXA.merge.id === r.id)}">다른 기획서와 합치기</button><button type="button" class="btn sm" data-xa="print" data-id="${esc(r.id)}">기획서 인쇄</button>
@@ -4054,6 +4068,17 @@ exA.addEventListener('click', async e => {
     const ex = D2.ex || {};
     Object.assign(EXM, { info: { id: ex.id || EXA.id, title: ex.title || '', open: ex.open, closeAt: ex.closeAt, note: '', poster: '' }, admin: { exId: EXA.id }, recs: [], canEdit: true, msg: '' });
     show('exhibit'); banner(''); exhOpenForm('new'); return;
+  }
+  if (a === 'x10'){   // 63zb판
+    const r = (D2.list || []).find(x => x.id === id); if (!r) return;
+    if (EXA.x10 !== id){ EXA.x10 = id; renderExhAdmin(); return; }
+    const objs = (r.objs || []).map(o => exhTiny(o) ? Object.assign({}, o, { w: (+o.w || 0) * 10, d: (+o.d || 0) * 10, h: (+o.h || 0) * 10 }) : o);
+    const item = { id: r.id, name: r.name, gen: r.gen, work: r.work, objs, desc: r.desc || '', co: r.co || [] };
+    b.disabled = true;
+    try { const d = await withLoader(api('exhAdminEdit', S.pw, EXA.id, r.sn, r.name, [item], [])); EXA.D = d; cacheSet(PWK, 'exhd_' + EXA.id, d); EXA.L = null;
+      EXA.msg = `'${r.work}' 크기를 10배로 고쳤어요 (cm → mm)`; EXA.msgCls = 'ok'; }
+    catch(err){ EXA.msg = exhApiMsg(err); EXA.msgCls = 'err'; }
+    EXA.x10 = null; renderExhAdmin(); return;
   }
   if (a === 'merge'){ if (EXA.merge && EXA.merge.id === id){ EXA.merge = null; renderExhAdmin(); return; }
     const r = (D2.list || []).find(x => x.id === id); if (!r) return;
