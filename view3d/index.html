@@ -255,7 +255,7 @@ function buildDims(box){
   const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); g.add(new T.LineSegments(lg, mt));
   V.dimG = g; V.world.add(g);
   // 방 크기
-  [[`가로 ${m1(M.W)}`, M.W / 2, 0, M.H + 40], [`세로 ${m1(M.H)}`, M.W + 50, 0, M.H / 2]].forEach(([tx, x, y, z]) => {
+  [[`가로 ${m1(M.W)}`, M.W / 2, 0, M.H + 40], [`세로 ${m1(M.H)}`, -70, 0, M.H / 2]].forEach(([tx, x, y, z]) => {
     const el = document.createElement('span'); el.className = 'room'; el.textContent = tx; box.appendChild(el); V.lbls.push({ el, id: 'room' + tx, p: new T.Vector3(x, y, z), dim: 1 }); });
 }
 
