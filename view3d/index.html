@@ -29,6 +29,10 @@ button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);bord
 .card{position:absolute;left:12px;right:12px;bottom:calc(40px + env(safe-area-inset-bottom));max-width:420px;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(20,30,25,.18);padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .card .h{display:flex;align-items:center;gap:8px}.card .h b{flex:1}.card .h button{padding:4px 9px}
 .card .w{display:flex;flex-direction:column}.card .w span{font-size:12px;color:var(--muted)}
+.steps{display:flex;gap:6px;overflow-x:auto;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--line);scrollbar-width:none}.steps::-webkit-scrollbar{display:none}
+.steps button{flex:none;border-radius:999px;padding:6px 12px;font-weight:600}.steps b{font-weight:700;margin-right:4px}
+.sinfo{position:absolute;left:12px;top:12px;max-width:min(420px,calc(100% - 24px));background:var(--card);border-radius:12px;box-shadow:0 6px 20px rgba(20,30,25,.14);padding:10px 12px;font-size:13px;line-height:1.55;display:flex;flex-direction:column;gap:4px;z-index:3}
+.sinfo .sh{display:flex;align-items:center;gap:8px}.sinfo .sh b{flex:1;font-size:14px}.sinfo .sh button{padding:4px 10px;font-size:12px}.sinfo span{color:var(--muted)}
 .lbl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl span{position:absolute;left:0;top:0;background:rgba(251,251,248,.94);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:2px 7px;font-size:11.5px;font-weight:600;line-height:1.35;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(20,30,25,.12)}
 .lbl span.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);z-index:2}
@@ -39,7 +43,8 @@ button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);bord
 <div class="app">
   <header class="top"><img src="../logo.png" alt="목방"><div class="tt"><b id="title">입체로 둘러보기</b><span>입간판 · 천 2 m · 전시대 89 cm · 긴 테이블 70 cm</span></div>
     <div class="vw"><button data-v="iso" aria-pressed="true">비스듬히</button><button data-v="top" aria-pressed="false">위에서</button><button data-v="eye" aria-pressed="false">입구에서</button></div></header>
-  <div class="cv" id="cv"><div class="lbl" id="lbl"></div><p class="msg" id="msg">불러오는 중…</p><div class="card" id="card" hidden></div><p class="tip" id="tip"></p></div>
+  <nav class="steps" id="steps" aria-label="설치 순서"></nav>
+  <div class="cv" id="cv"><div class="lbl" id="lbl"></div><div class="sinfo" id="sinfo" hidden></div><p class="msg" id="msg">불러오는 중…</p><div class="card" id="card" hidden></div><p class="tip" id="tip"></p></div>
 </div>
 <script src="../config.js"></script>
 <script>
@@ -131,7 +136,7 @@ function build(){
   const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); room.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0xdadfd8 })));
   const sk = mat('#3b403c'); box(room, M.W + 8, 8, 4, 0, sk, null, M.W / 2, -2); box(room, M.W + 8, 8, 4, 0, sk, null, M.W / 2, M.H + 2); box(room, 4, 8, M.H, 0, sk, null, -2, M.H / 2); box(room, 4, 8, M.H, 0, sk, null, M.W + 2, M.H / 2);
   M.items.forEach(it => {
-    if (it.k === 'text') return;
+    if (it.k === 'text' || !shown(it)) return;
     const g = new T.Group(); g.position.set(it.x + it.w / 2, 0, it.y + it.h / 2); if (it.r) g.rotation.y = -it.r * Math.PI / 180;
     const w = it.w, d = it.h, id = HOLDS(it.k) ? it.id : null, has = (it.ws || []).length > 0;
     switch (it.k){
@@ -163,11 +168,44 @@ function build(){
   });
   buildLabels(); mark(); draw();
 }
+/* 63t판: 설치 순서 — 도각도각 그리는 화면과 같은 단계. 고른 단계까지만 세워 보여 줘요 */
+const STEPS = [
+  { t: '출입구', ks: ['door', 'exit'] },
+  { t: '벽 세우기', ks: ['wall', 'cloth'] },
+  { t: '전시대', ks: ['stand', 'table', 'hang', 'floor', 'cone', 'custom'] },
+  { t: '조명', ks: ['light', 'rail'] },
+  { t: '꾸밈', ks: ['tv', 'zone', 'text'] },
+  { t: '작품', ks: [] }
+];
+const NUMS = ['①', '②', '③', '④', '⑤', '⑥'], KN = { door: '입구', exit: '출구', wall: '입간판', cloth: '천', stand: '전시대', table: '긴 테이블', hang: '벽 걸이 자리', floor: '바닥 자리', cone: '크리스마스 트리', custom: '꾸밈 자리', light: '조명', rail: '전구 레일', tv: 'TV', zone: '구역', text: '글씨' };
+let STEP = 6;   // 6 = 전체
+const stepOf = k => STEPS.findIndex(s => s.ks.includes(k));
+const shown = it => STEP >= 6 || STEP === 5 || (stepOf(it.k) >= 0 && stepOf(it.k) <= STEP);
+const r1 = v => String(Math.round(v * 10) / 10);
+function stepInfo(i){
+  const items = M.items, cnt = k => items.filter(x => x.k === k).length;
+  if (i === 5){ const hs = items.filter(x => HOLDS(x.k) && (x.ws || []).length), n = hs.reduce((a, x) => a + x.ws.length, 0); return [`작품 ${n}점 · 자리 ${hs.length}곳`, '이름표가 그 자리에 놓을 작품이에요 · 자리를 누르면 만든 사람까지 나와요']; }
+  const parts = STEPS[i].ks.filter(k => k !== 'text' && cnt(k)).map(k => {
+    if (k === 'cloth'){ const cs = items.filter(x => x.k === 'cloth'), len = cs.reduce((a, x) => a + Math.max(x.w, x.h), 0); return `천 ${cs.length}장 · 길이 ${r1(len / 100)} m × 높이 2 m = ${r1(len / 100 * 2)} ㎡`; }
+    return `${KN[k]} ${cnt(k)}${k === 'door' || k === 'exit' ? '곳' : '개'}`; });
+  const tip = ['입구 · 출구 자리를 먼저 비워 둬요', '입간판을 세우고 천을 씌워요 (높이 2 m)', '전시대 89 cm · 긴 테이블 70 cm · 벽 걸이는 입간판에', '전구 레일은 입간판 위 · 조명은 작품 쪽으로', 'TV · 꾸밈 자리 · 구역 표시'][i];
+  return [parts.length ? parts.join(' · ') : '이 단계는 놓을 게 없어요', tip];
+}
+function drawSteps(){
+  $('#steps').innerHTML = STEPS.map((s, i) => `<button data-st="${i}" aria-pressed="${STEP === i}"><b>${NUMS[i]}</b>${s.t}</button>`).join('') + `<button data-st="6" aria-pressed="${STEP >= 6}">전체 보기</button>`;
+  const el = $('#sinfo');
+  if (STEP >= 6){ el.hidden = true; return; }
+  const [a, b] = stepInfo(STEP);
+  el.innerHTML = `<div class="sh"><b>${NUMS[STEP]} ${STEPS[STEP].t}</b>${STEP > 0 ? '<button data-sn="-1">← 이전</button>' : ''}${STEP < 5 ? '<button data-sn="1">다음 →</button>' : '<button data-sn="9">전체 보기</button>'}</div><div>${esc(a)}</div><span>${esc(b)}</span>`;
+  el.hidden = false;
+}
+function setStep(i){ STEP = Math.max(0, Math.min(6, i)); V.sel = null; $('#card').hidden = true; drawSteps(); build(); const b = $('#steps').querySelector(`[data-st="${STEP}"]`); if (b) b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
+
 /* 63s판: 작품 이름표 — 자리 위에 떠 있어요 (화면 밖 · 겹치는 뒤쪽은 숨겨요) */
 const TOP3 = it => it.k === 'cone' ? (it.z || 180) + 22 : it.k === 'hang' ? 178 : it.k === 'floor' ? 25 : (BASE3[it.k] || 0) + 14;
 function labelText(it){ const ws = (it.ws || []).map(id => WORKS.find(w => w.id === id)).filter(Boolean); if (!ws.length) return ''; const t0 = ws[0].t || '(제목 없음)'; return ws.length > 1 ? `${t0} 외 ${ws.length - 1}` : t0; }
 function buildLabels(){
-  const box = $('#lbl'); box.innerHTML = ''; V.lbls = [];
+  const box = $('#lbl'); box.innerHTML = ''; V.lbls = []; if (STEP < 5) return;
   M.items.forEach(it => { if (!HOLDS(it.k)) return; const tx = labelText(it); if (!tx) return;
     const el = document.createElement('span'); el.textContent = tx; box.appendChild(el);
     V.lbls.push({ el, id: it.id, p: new V.T.Vector3(it.x + it.w / 2, TOP3(it), it.y + it.h / 2) }); });
@@ -238,6 +276,8 @@ function wire(){
   document.querySelector('.vw').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return;
     view(b.dataset.v); });
   $('#card').addEventListener('click', e => { if (e.target.closest('[data-x]')) showCard(null); });
+  $('#steps').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) setStep(+b.dataset.st); });
+  $('#sinfo').addEventListener('click', e => { const b = e.target.closest('[data-sn]'); if (b) setStep(b.dataset.sn === '9' ? 6 : STEP + +b.dataset.sn); });
   new ResizeObserver(resize).observe(V.cv);
 }
 
@@ -257,7 +297,7 @@ async function start(){
   const world = new T.Group(); sc.add(world);
   Object.assign(V, { T, rd, sc, cam: camera, world, cv, pick: [], groups: {}, ray: new T.Raycaster(), gp: new T.Plane(new T.Vector3(0, 1, 0), 0), orb: { th: 0, ph: 1, r: 1000, tx: 0, ty: 0, tz: 0 } });
   $('#tip').textContent = TOUCH ? '한 손가락 = 돌려 보기 · 두 손가락 = 확대 · 밀기 · 두 번 톡 = 그곳으로 · 이름표 = 들어갈 작품 · 자리를 누르면 자세히' : '끌기 = 돌려 보기 · 오른쪽 끌기 = 밀어 보기 · 휠 = 확대 · 두 번 누르기 = 그곳으로 · 이름표 = 들어갈 작품 · 자리를 누르면 자세히 · W A S D 움직이기';
-  wire(); build(); resize(); view('iso');
+  wire(); drawSteps(); build(); resize(); view('iso');
 }
 start();
 })();
