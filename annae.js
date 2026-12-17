@@ -1122,8 +1122,8 @@ function tabPub(){
       <div class="row" style="margin-top:auto"><button class="btn primary sm" data-a="leaflet">보기 · 인쇄 · PDF</button></div></div>
   </div>
   <div class="card stack"><h2>명패 · 방명록 카드</h2>
-    <p class="muted small" style="margin:0">10 × 7 cm · 가운데 정렬 · 굵은 제목 아래 작게 — 명패는 기수 이름, 방명록 카드는 작품 설명. 단체작품 명패는 제목 · 이름 두 장이에요. 작품 위치 번호 순서로 나와요.</p>
-    <div class="row" style="gap:10px;flex-wrap:wrap"><span class="muted small">종이</span><div class="seg" role="radiogroup" aria-label="종이">${[['a4', 'A4에 8장씩 (자르기)'], ['card', '10 × 7 종이에 한 장씩']].map(([k, t]) => `<button role="radio" data-a="plate-paper" data-k="${k}" aria-checked="${platePaper() === k}">${t}</button>`).join('')}</div></div>
+    <p class="muted small" style="margin:0">명패 10 × 7 cm (제목 · 기수 이름 · 단체작품은 두 장) · 방명록 카드 A6 가로 14.8 × 10.5 cm (제목 · 설명 · 오브제 크기 · 재료) · 작품 위치 번호 순서</p>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><span class="muted small">종이</span><div class="seg" role="radiogroup" aria-label="종이">${[['a4', 'A4에 모아서 (자르기)'], ['card', '카드 크기 종이에 한 장씩']].map(([k, t]) => `<button role="radio" data-a="plate-paper" data-k="${k}" aria-checked="${platePaper() === k}">${t}</button>`).join('')}</div></div>
     <div class="row"><button class="btn primary sm" data-a="plate">명패 보기 · 인쇄 · PDF</button><button class="btn sm" data-a="guest">방명록 카드 보기 · 인쇄 · PDF</button></div></div>`;
 }
 /* 인쇄 · PDF 공통: 미리보기 창 안 문서(iframe)에서 바로 인쇄하거나, 쪽마다 그림으로 떠서 PDF로 만들어요 */
@@ -1341,41 +1341,71 @@ function contrastOK(c){ try { const a = lum(c); return a < 0.4; } catch(e){ retu
    종이: A4에 8장씩(자르는 선) 또는 10 × 7 cm 종이에 한 장씩 */
 const PLATE_LS = 'dg_plate_paper';
 const platePaper = () => { try { return localStorage.getItem(PLATE_LS) === 'card' ? 'card' : 'a4'; } catch(e){ return 'a4'; } };
+/* 63zf판: 방명록 카드는 A6 가로(14.8 × 10.5 cm) · 제목 · 설명 · 오브제마다 크기(cm)와 재료 */
+const PLATE_G = { plate: { w: 100, h: 70, n: 8, cols: 2, pw: 210, ph: 297 }, guest: { w: 148, h: 105, n: 4, cols: 2, pw: 297, ph: 210 } };
+const cmTxt = v => { const n = Number(v) || 0; return String(Math.round(n) / 10).replace(/\.0$/, ''); };
+const objSize = o => o.w || o.d || o.h ? `${[o.w, o.d, o.h].map(cmTxt).join(' × ')} cm` : '';
 function plateCards(kind){
   const D = normalize(clone(S.D), S.works), { L } = presOrder(D), num = v => { const n = parseInt(v, 10); return isNaN(n) ? 1e9 : n; };
   const rows = L.slice().sort((a, b) => num(a.loc) - num(b.loc) || L.indexOf(a) - L.indexOf(b));
   const nm = p => `${p.g ? p.g + '기 ' : ''}${p.n}`, out = [];
   rows.forEach(x => { const t = x.w.t || '(제목 없음)';
-    if (kind === 'guest') out.push({ t, s: x.w.d || '', long: 1 });
+    if (kind === 'guest') out.push({ t, s: x.w.d || '', long: 1, o: (x.w.objs || []).map(o => [o.n, objSize(o), o.m].filter(Boolean).join(' · ')).filter(Boolean) });
     else if (x.g){ out.push({ t, s: '' }); out.push({ t: '', s: x.who.map(nm).join(' · '), names: 1 }); }
     else out.push({ t, s: x.who.map(nm).join(' · ') }); });
   return { cards: out, grp: rows.filter(x => x.g).length };
 }
 function plateHTML(kind){
-  const paper = platePaper(), { cards } = plateCards(kind), title = X.ex.title || '목방 전시회';
-  const card = c => `<div class="c${c.names ? ' nm' : ''}${c.long ? ' lg' : ''}"><div class="in fit">${c.t ? `<div class="t">${esc(c.t)}</div>` : ''}${c.s ? `<div class="s">${esc(c.s)}</div>` : ''}</div></div>`;
-  let pages = '';
-  if (paper === 'card') pages = cards.map(c => `<div class="page one">${card(c)}</div>`).join('');
-  else for (let i = 0; i < cards.length; i += 8) pages += `<div class="page a4"><div class="grid">${cards.slice(i, i + 8).map(card).join('')}</div></div>`;
+  const paper = platePaper(), G = PLATE_G[kind] || PLATE_G.plate, { cards } = plateCards(kind), title = X.ex.title || '목방 전시회';
+  const card = c => `<div class="c${c.names ? ' nm' : ''}${c.long ? ' lg' : ''}"><div class="in fit">${c.t ? `<div class="t">${esc(c.t)}</div>` : ''}${c.s ? `<div class="s">${esc(c.s)}</div>` : ''}${c.o && c.o.length ? `<div class="o">${c.o.map(v => `<span>${esc(v)}</span>`).join('')}</div>` : ''}</div></div>`;
+  /* 63zg판: 카드를 한 장씩 그린 뒤 iframe에서 설명이 넘치면 다음 카드로 이어 쓰고(이어서), 그다음 A4로 묶어요 */
+  const pages = cards.map(c => `<div class="page one">${card(c)}</div>`).join('');
+  const padV = (G.ph - Math.ceil(G.n / G.cols) * G.h) / 2, padH = (G.pw - G.cols * G.w) / 2;
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} ${kind === 'guest' ? '방명록' : '명패'}</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
-<style>@page{size:${paper === 'card' ? '100mm 70mm' : 'A4'};margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+<style>@page{size:${paper === 'card' ? `${G.w}mm ${G.h}mm` : `${G.pw}mm ${G.ph}mm`};margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;font-family:"IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;color:#1d2420;background:#e9ebe7}
-.page{background:#fff;margin:0 auto 6mm;overflow:hidden}.page.one{width:100mm;height:70mm}.page.a4{width:210mm;height:297mm;padding:8.5mm 5mm}
-.grid{display:grid;grid-template-columns:100mm 100mm;grid-auto-rows:70mm}
-.c{width:100mm;height:70mm;padding:7mm 8mm;display:flex;align-items:center;justify-content:center;text-align:center}
+.page{background:#fff;margin:0 auto 6mm;overflow:hidden}.page.one{width:${G.w}mm;height:${G.h}mm}.page.a4{width:${G.pw}mm;height:${G.ph}mm;padding:${padV}mm ${padH}mm}
+.grid{display:grid;grid-template-columns:repeat(${G.cols},${G.w}mm);grid-auto-rows:${G.h}mm}
+.c{width:${G.w}mm;height:${G.h}mm;padding:${kind === 'guest' ? '8mm 8mm' : '7mm 8mm'};display:flex;align-items:center;justify-content:center;text-align:center}
 .a4 .c{outline:.2mm dashed #c8ccc6;outline-offset:-.1mm}
-.in{width:100%;max-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.2mm;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.c{overflow:hidden}.in{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.2mm;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
 .t{font-weight:700;font-size:20pt;line-height:1.25}.s{font-size:10.5pt;line-height:1.5;color:#333}
-.nm .s{font-size:12pt;line-height:1.65}.lg .t{font-size:16pt}.lg .s{font-size:9pt;line-height:1.55;text-align:center;white-space:pre-line}
+.nm .s{font-size:12pt;line-height:1.65}.lg .t{font-size:18pt}.lg .s{font-size:10pt;line-height:1.6;text-align:center;white-space:pre-line}
+.t small{display:block;font-size:.5em;font-weight:400;color:#7b857e;margin-top:1mm}.o{display:flex;flex-direction:column;gap:.6mm;font-size:8.5pt;line-height:1.45;color:#5b665e;padding-top:3mm;border-top:.25mm solid #d5d9d3;min-width:40%}
 @media print{body{background:#fff}.page{margin:0;break-after:page}.page:last-child{break-after:auto}}
 body.pdfing{background:#fff}body.pdfing .page{margin:0}
 </style></head><body>${pages || '<p style="padding:20mm">아직 작품이 없어요.</p>'}
 <script>
-/* 칸에 맞게 글씨를 줄여요 */
-window.__fit = function(){ var over = 0; [].slice.call(document.querySelectorAll('.fit')).forEach(function(el){ var box = el.parentNode, t = el.querySelector('.t'), s = el.querySelector('.s'), k = 0;
-  while ((el.scrollHeight > box.clientHeight - 1 || el.scrollWidth > el.clientWidth + 1) && k < 40){ k++; [t, s].forEach(function(x){ if (!x) return; var f = parseFloat(getComputedStyle(x).fontSize); x.style.fontSize = Math.max(f * 0.94, 6) + 'px'; }); }
-  if (el.scrollHeight > box.clientHeight + 1) over++; }); window.__over = over; };
+/* 설명이 길면 다음 카드로 이어 쓰고 → 그래도 넘치면 글씨를 줄이고 → A4로 묶어요 (한 번만) */
+var PAPER = '${paper}', PER = ${G.n};
+function avail(c){ var cs = getComputedStyle(c); return c.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom); }
+function fits(c){ var el = c.querySelector('.in'); return el.offsetHeight <= avail(c) + 0.5 && el.scrollWidth <= el.clientWidth + 1; }
+function contCard(c, txt, o){ var t = c.querySelector('.t'), n = c.parentNode.cloneNode(true), nc = n.querySelector('.c'), nt = nc.querySelector('.t'), ns = nc.querySelector('.s'), no = nc.querySelector('.o');
+  nc.classList.add('cont'); if (nt){ nt.innerHTML = ''; nt.textContent = (c.dataset.title || (t ? t.textContent : '')); var sm = document.createElement('small'); sm.textContent = '(이어서)'; nt.appendChild(sm); }
+  if (ns){ if (txt) ns.textContent = txt; else ns.remove(); } if (no) no.remove(); if (o) nc.querySelector('.in').appendChild(o);
+  c.parentNode.parentNode.insertBefore(n, c.parentNode.nextSibling); return nc; }
+function flow(c){ if (fits(c)) return; var s = c.querySelector('.s'), o = c.querySelector('.o'), t = c.querySelector('.t');
+  if (t && !c.dataset.title) c.dataset.title = t.firstChild ? t.firstChild.textContent : t.textContent;
+  if (o){ o.remove(); if (fits(c)){ contCard(c, '', o); return; } }
+  if (!s){ if (o) c.querySelector('.in').appendChild(o); return; }
+  var full = s.textContent, lo = 0, hi = full.length;
+  while (lo < hi){ var mid = Math.ceil((lo + hi) / 2); s.textContent = full.slice(0, mid); if (fits(c)) lo = mid; else hi = mid - 1; }
+  if (lo < 20){ s.textContent = full; if (o) c.querySelector('.in').appendChild(o); return; }
+  var k = lo, cut = Math.max(full.lastIndexOf('\\n', k), full.lastIndexOf('. ', k - 1) + 1, full.lastIndexOf(' ', k));
+  if (cut > lo * 0.6) k = cut;
+  s.textContent = full.slice(0, k).replace(/\\s+$/, '');
+  var rest = full.slice(k).replace(/^\\s+/, ''); contCard(c, rest, o); }
+window.__fit = function(){ if (window.__done) return; window.__done = true; var over = 0;
+  for (var i = 0; i < 400; i++){ var cs = document.querySelectorAll('.c.lg'); if (i >= cs.length) break; flow(cs[i]); }
+  [].slice.call(document.querySelectorAll('.c')).forEach(function(c){ var k = 0, xs = [].slice.call(c.querySelectorAll('.t, .s, .o'));
+    while (!fits(c) && k < 40){ k++; xs.forEach(function(x){ var f = parseFloat(getComputedStyle(x).fontSize); x.style.fontSize = Math.max(f * 0.94, 6) + 'px'; }); }
+    if (!fits(c)) over++; });
+  var all = [].slice.call(document.querySelectorAll('.c')); window.__n = all.length; window.__cont = document.querySelectorAll('.c.cont').length; window.__over = over;
+  if (PAPER === 'a4'){ var ones = [].slice.call(document.querySelectorAll('.page.one')), body = document.body, first = ones[0];
+    for (var j = 0; j < all.length; j += PER){ var pg = document.createElement('div'); pg.className = 'page a4'; var g = document.createElement('div'); g.className = 'grid'; pg.appendChild(g);
+      all.slice(j, j + PER).forEach(function(c){ g.appendChild(c); }); body.insertBefore(pg, first); }
+    ones.forEach(function(x){ x.remove(); }); } };
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){ window.__fit(); });
 ${PDF_JS}
 </script></body></html>`;
@@ -1390,7 +1420,7 @@ async function openSheet(kind){
   f.onload = () => setTimeout(() => {
     $$('[data-a="lf-print"],[data-a="lf-pdf"]').forEach(b => b.disabled = false);
     let over = 0, two = false; try { f.contentWindow.__fit && f.contentWindow.__fit(); over = f.contentWindow.__over || 0; two = !!f.contentWindow.__two; } catch(e){}
-    const m = $('#lfmsg'); if (m && (kind === 'plate' || kind === 'guest')){ const P = plateCards(kind); m.textContent = `${P.cards.length}장 · 10 × 7 cm · ${platePaper() === 'card' ? '10 × 7 종이에 한 장씩' : 'A4에 8장씩 (점선대로 잘라요)'}${kind === 'plate' && P.grp ? ` · 단체작품 ${P.grp}개는 두 장씩 (제목 · 이름)` : ''}${over ? ` · 글이 넘치는 카드 ${over}장` : ''}`; return; }
+    const m = $('#lfmsg'); if (m && (kind === 'plate' || kind === 'guest')){ const P = plateCards(kind), G = PLATE_G[kind]; let n = P.cards.length, cont = 0; try { n = f.contentWindow.__n || n; cont = f.contentWindow.__cont || 0; } catch(e){} m.textContent = `${n}장${cont ? ` (설명이 길어 이어 쓴 카드 ${cont}장 포함)` : ''} · ${cmTxt(G.w)} × ${cmTxt(G.h)} cm · ${platePaper() === 'card' ? '카드 크기 종이에 한 장씩' : `A4에 ${G.n}장씩 (점선대로 잘라요)`}${kind === 'plate' && P.grp ? ` · 단체작품 ${P.grp}개는 두 장씩 (제목 · 이름)` : ''}${over ? ` · 글이 넘치는 카드 ${over}장` : ''}`; return; }
     if (m) m.textContent = kind === 'qr' ? 'A4 세로 한 장' : (over ? `글이 넘치는 칸이 ${over}곳 있어요. 글을 조금 줄여 주세요.` : 'A4 가로 · 양면 인쇄(짧은 쪽으로 넘기기) · 3단 접기') + (two ? ' · 작품이 많아 작품 표를 두 칸에 싣고, 회장 · 동문 축사는 첫 칸에 함께 넣었어요.' : '');
   }, 400);
 }
@@ -1403,7 +1433,7 @@ async function pdfSheet(){
   const f = $('#lfif'), b = $('[data-a="lf-pdf"]'); if (!f || !f.contentWindow.__pdf) return;
   const kind = S.sheet, name = `${X.ex.title || '목방 전시회'} ${kind === 'qr' ? '입구 QR' : kind === 'plate' ? '명패' : kind === 'guest' ? '방명록 카드' : '리플렛'}.pdf`;
   if (b){ b.disabled = true; b.textContent = 'PDF 만드는 중…'; }
-  try { const card = (kind === 'plate' || kind === 'guest') && platePaper() === 'card'; await (card ? f.contentWindow.__pdf(name, 'landscape', 100, 70) : f.contentWindow.__pdf(name, kind === 'leaflet' ? 'landscape' : 'portrait')); toast('PDF를 만들었어요. 받은 파일을 확인해 주세요'); }
+  try { const card = (kind === 'plate' || kind === 'guest') && platePaper() === 'card'; const G = PLATE_G[kind]; await (card ? f.contentWindow.__pdf(name, 'landscape', G.w, G.h) : f.contentWindow.__pdf(name, kind === 'leaflet' || kind === 'guest' ? 'landscape' : 'portrait')); toast('PDF를 만들었어요. 받은 파일을 확인해 주세요'); }
   catch(e){ toast(e.message || 'PDF를 만들지 못했어요'); }
   finally { if (b){ b.disabled = false; b.textContent = 'PDF 만들기'; } }
 }
