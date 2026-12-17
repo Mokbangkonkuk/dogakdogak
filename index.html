@@ -830,6 +830,7 @@ select.term-sel:focus-visible{outline:2px solid var(--accent);outline-offset:2px
 .exh-home{align-items:start}
 .xs-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.xs-title .exh-title-h{margin:0}
 .xs-steps{display:flex;flex-direction:column}
+.xs-fold{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--soft,#f1f4f0);font-size:14px}.xs-fold-ok{width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;display:inline-grid;place-items:center;font-size:12px}
 .xs-part{margin:4px 0 -2px;font-size:13px;color:var(--accent)}.xs-part.next{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
 .xs-step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px}
 .xs-rail{display:flex;flex-direction:column;align-items:center}
@@ -2263,7 +2264,7 @@ async function openSangjuAdmin(tab){
   catch(e){ show('exh'); EXA.msg = e.message; EXA.msgCls = 'err'; renderExhAdmin(); }
 }
 /* 49판: 전시 관람 안내(입구 QR 페이지 tour/)를 만드는 화면은 annae.js에 따로 있어요. 처음 열 때만 불러와요 */
-const ANNAE_JS = 'annae.js?v=63zd';
+const ANNAE_JS = 'annae.js?v=63ze';
 let anJsP = null;
 function loadAnnae(){
   if (window.dgAnnae) return Promise.resolve();
@@ -3862,7 +3863,9 @@ function renderExhDetail(){
           <div class="ap-btns"><button type="button" class="btn sm" data-xa="open-toggle">마감하기</button><button type="button" class="btn sm primary" data-xa="copy-notice">출품 글 복사</button></div>`
         : `<div class="ap-st"><span class="chip todo">출품 마감</span><span class="spacer"></span><button type="button" class="btn sm primary" data-xa="open-toggle">출품 열기</button></div>`)
         + (EXA.notice ? exhNoticeHTML(ex) : '') + `<div class="actions"><button type="button" class="btn sm ghost" data-xa="preview">출품 화면 보기</button><button type="button" class="btn sm ghost" data-xa="copy-link">링크만 복사</button><span class="msg ok" id="ex-link-msg" role="status"></span></div>`; }
-    if (n === 2) return exhChatHTML(M);
+    if (n === 2){ const done = M.ppl.length > 0 && M.invN >= M.ppl.length;   // 63ze판: 초대 다 끝나면 명단은 접고 상주 시간표만
+      if (done && EXA.chatOpen !== EXA.id) return `<div class="xs-fold"><span class="xs-fold-ok">✓</span><span>단톡방 초대 끝 · <b>${M.invN}</b> / ${M.ppl.length}명</span><button type="button" class="btn sm ghost" data-xa="chat-open" style="margin-left:auto">명단 펼치기 ▾</button></div>`;
+      return exhChatHTML(M) + (done ? '<div class="actions"><button type="button" class="btn sm ghost" data-xa="chat-open">명단 접기 ▴</button></div>' : ''); }
     if (n === 3) return `<div class="exh-sum"><span>출품 <b class="num">${pn}</b>명</span><span>기획서 <b class="num">${list.length}</b>장</span><span>작품(오브제) <b class="num">${objN}</b>개</span><span class="spacer"></span>
         <button type="button" class="btn sm" data-xa="aadd">+ 기획서 직접 추가</button>${ex.url ? `<a class="btn sm ghost" href="${esc(ex.url)}" target="_blank" rel="noopener">구글 시트</a>` : ''}
         ${list.length ? '<button type="button" class="btn sm ghost" data-xa="word-all">전체 Word</button><button type="button" class="btn sm ghost" data-xa="print-all">전체 인쇄</button>' : ''}</div>
@@ -4055,6 +4058,7 @@ exA.addEventListener('click', async e => {
       sn: r.sn, nm: r.name, me: { name: r.name, sn: r.sn, gen: r.gen }, recs: [Object.assign({}, r, { role: 'own' })], canEdit: true, msg: '' });
     show('exhibit'); banner(''); exhOpenForm('edit', { rid: r.id }); return;
   }
+  if (a === 'chat-open'){ EXA.chatOpen = EXA.chatOpen === EXA.id ? null : EXA.id; renderExhAdmin(); return; }
   if (a === 'step'){ const n = Number(b.dataset.n), M = exhStepModel(D2), x = M.S5[n - 1]; const cur = EXA.stepOpen[n] !== undefined ? EXA.stepOpen[n] : n === M.cur; EXA.stepOpen[n] = !cur; renderExhAdmin(); return; }
   if (a === 'chk'){ const k = b.dataset.k, st = EXA.steps || (EXA.steps = { id: EXA.id, chat: false, inv: [], c: {} });
     if (k === 'chat') exhStepsSave({ chat: !st.chat }); else exhStepsSave({ c: { [k]: !(st.c || {})[k] } });
