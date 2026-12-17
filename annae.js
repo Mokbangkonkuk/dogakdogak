@@ -1367,11 +1367,11 @@ function plateHTML(kind){
 body{margin:0;font-family:"IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;color:#1d2420;background:#e9ebe7}
 .page{background:#fff;margin:0 auto 6mm;overflow:hidden}.page.one{width:${G.w}mm;height:${G.h}mm}.page.a4{width:${G.pw}mm;height:${G.ph}mm;padding:${padV}mm ${padH}mm}
 .grid{display:grid;grid-template-columns:repeat(${G.cols},${G.w}mm);grid-auto-rows:${G.h}mm}
-.c{width:${G.w}mm;height:${G.h}mm;padding:${kind === 'guest' ? '8mm 8mm' : '7mm 8mm'};display:flex;align-items:center;justify-content:center;text-align:center}
+.c{width:${G.w}mm;height:${G.h}mm;padding:${kind === 'guest' ? '8mm 11mm' : '7mm 8mm'};display:flex;align-items:center;justify-content:center;text-align:center}
 .a4 .c{outline:.2mm dashed #c8ccc6;outline-offset:-.1mm}
 .c{overflow:hidden}.in{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.2mm;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
 .t{font-weight:700;font-size:20pt;line-height:1.25}.s{font-size:10.5pt;line-height:1.5;color:#333}
-.nm .s{font-size:12pt;line-height:1.65}.lg .t{font-size:18pt}.lg .s{font-size:10pt;line-height:1.6;text-align:center;white-space:pre-line}
+.nm .s{font-size:12pt;line-height:1.65}.lg .t{font-size:18pt}.lg .s{font-size:11pt;line-height:1.6;text-align:center;white-space:pre-line}
 .t small{display:block;font-size:.5em;font-weight:400;color:#7b857e;margin-top:1mm}.o{display:flex;flex-direction:column;gap:.6mm;font-size:8.5pt;line-height:1.45;color:#5b665e;padding-top:3mm;border-top:.25mm solid #d5d9d3;min-width:40%}
 @media print{body{background:#fff}.page{margin:0;break-after:page}.page:last-child{break-after:auto}}
 body.pdfing{background:#fff}body.pdfing .page{margin:0}
