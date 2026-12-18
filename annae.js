@@ -1127,7 +1127,7 @@ function tabPub(){
     <div class="row"><button class="btn primary sm" data-a="plate">명패 보기 · 인쇄 · PDF</button><button class="btn sm" data-a="guest">방명록 카드 보기 · 인쇄 · PDF</button></div></div>`;
 }
 /* 인쇄 · PDF 공통: 미리보기 창 안 문서(iframe)에서 바로 인쇄하거나, 쪽마다 그림으로 떠서 PDF로 만들어요 */
-const PDF_JS = `window.__pdf = function(name, orient, pw, ph){
+const PDF_JS = `window.__pdf = function(name, orient, pw, ph, hi){   /* 63zj판: hi = 글자만 있는 카드 — 약 400 dpi PNG(번짐 없음) */
   function ld(src){ return new Promise(function(res, rej){ var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function(){ rej(new Error('PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.')); }; document.head.appendChild(s); }); }
   var pages = [].slice.call(document.querySelectorAll('.page')), W = pw || (orient === 'landscape' ? 297 : 210), H = ph || (orient === 'landscape' ? 210 : 297);
   document.body.classList.add('pdfing'); pages.forEach(function(p){ p.style.zoom = 1; });
@@ -1137,7 +1137,7 @@ const PDF_JS = `window.__pdf = function(name, orient, pw, ph){
     .then(function(){ return document.fonts && document.fonts.ready; })
     .then(function(){
       var doc = new window.jspdf.jsPDF({ orientation: orient, unit: 'mm', format: pw ? [W, H] : 'a4', compress: true }), chain = Promise.resolve();
-      pages.forEach(function(p, i){ chain = chain.then(function(){ return window.html2canvas(p, { scale: 2.6, backgroundColor: '#ffffff', useCORS: true, logging: false }).then(function(c){ if (i) doc.addPage(); doc.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, W, H); }); }); });
+      pages.forEach(function(p, i){ chain = chain.then(function(){ return window.html2canvas(p, { scale: hi ? 4 : 2.6, backgroundColor: '#ffffff', useCORS: true, logging: false }).then(function(c){ if (i) doc.addPage(); doc.addImage(hi ? c : c.toDataURL('image/jpeg', 0.92), hi ? 'PNG' : 'JPEG', 0, 0, W, H, undefined, hi ? 'FAST' : undefined); }); }); });
       return chain.then(function(){ doc.save(name); done(); });
     }).catch(function(e){ done(); throw e; });
 };`;
@@ -1437,7 +1437,7 @@ async function pdfSheet(){
   const f = $('#lfif'), b = $('[data-a="lf-pdf"]'); if (!f || !f.contentWindow.__pdf) return;
   const kind = S.sheet, name = `${X.ex.title || '목방 전시회'} ${kind === 'qr' ? '입구 QR' : kind === 'plate' ? '명패' : kind === 'guest' ? '방명록 카드' : '리플렛'}.pdf`;
   if (b){ b.disabled = true; b.textContent = 'PDF 만드는 중…'; }
-  try { const card = (kind === 'plate' || kind === 'guest') && platePaper() === 'card'; const G = PLATE_G[kind]; await (card ? f.contentWindow.__pdf(name, 'landscape', G.w, G.h) : f.contentWindow.__pdf(name, kind === 'leaflet' || kind === 'guest' ? 'landscape' : 'portrait')); toast('PDF를 만들었어요. 받은 파일을 확인해 주세요'); }
+  try { const card = (kind === 'plate' || kind === 'guest') && platePaper() === 'card'; const G = PLATE_G[kind]; const hi = kind === 'plate' || kind === 'guest'; await (card ? f.contentWindow.__pdf(name, 'landscape', G.w, G.h, true) : f.contentWindow.__pdf(name, kind === 'leaflet' || kind === 'guest' ? 'landscape' : 'portrait', 0, 0, hi)); toast('PDF를 만들었어요. 받은 파일을 확인해 주세요'); }
   catch(e){ toast(e.message || 'PDF를 만들지 못했어요'); }
   finally { if (b){ b.disabled = false; b.textContent = 'PDF 만들기'; } }
 }
