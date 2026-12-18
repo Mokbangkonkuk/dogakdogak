@@ -1142,7 +1142,7 @@ const PDF_JS = `window.__pdf = function(name, orient, pw, ph, hi){   /* 63zj판:
     }).catch(function(e){ done(); throw e; });
 };`;
 async function qrSignHTML(){
-  const url = tourUrl(), D = S.D, title = X.ex.title, src = await qrData(640);
+  const url = tourUrl(), D = S.D, title = X.ex.title, src = await qrData(1600);
   if (!src) throw new Error('QR을 만들지 못했어요. 인터넷 연결을 확인해 주세요.');
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)} 입구 QR</title>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
@@ -1155,7 +1155,7 @@ async function qrSignHTML(){
 @media screen{body{background:#7d827c;padding:14px 0}.page{margin:0 auto;box-shadow:0 4px 24px rgba(0,0,0,.25)}}
 .pdfing{background:#fff!important;padding:0!important}.pdfing .page{box-shadow:none;margin:0}</style></head><body><div class="page">
 <div class="k">${esc(D.label || '목공 동아리 목방 전시회')}</div><div class="t">${esc(title)}</div>${D.sub ? `<div class="s">${esc(D.sub)}</div>` : ''}<div class="bar"></div>
-<div class="q"><img src="${src}" alt="QR"></div><div class="m">QR을 찍으면<br>전시장 지도와 작품 설명을 볼 수 있어요</div>
+<div class="q"><img src="${src}" alt="QR" style="image-rendering:pixelated"></div><div class="m">QR을 찍으면<br>전시장 지도와 작품 설명을 볼 수 있어요</div>
 <div class="h">휴대폰 카메라로 찍어 주세요</div></div>
 <script>window.__fit = function(){ var z = Math.min(1, (window.innerWidth - 24) / 794); document.querySelector('.page').style.zoom = matchMedia('print').matches ? 1 : z; }; window.__fit(); addEventListener('resize', window.__fit);
 ${PDF_JS}<\/script></body></html>`;
@@ -1198,7 +1198,7 @@ function presOrder(D){
 }
 async function leafletHTML(){
   const D = normalize(clone(S.D), S.works), t = S.theme && S.theme.mode === 'poster' ? Object.assign({ titleW: 72 }, S.theme) : null;
-  const [ti, pat, qr] = await Promise.all([photo(t && t.title), photo(t && t.pattern), qrData(360)]);
+  const [ti, pat, qr] = await Promise.all([photo(t && t.title), photo(t && t.pattern), qrData(900)]);
   const dark = t ? lum(t.bg) < 0.35 : true;
   const coverBg = t ? t.bg : '#1f3a2c', coverInk = t ? t.ink : '#f1efe6', coverMuted = t ? (t.muted || t.ink) : '#c9d2c6';
   const head = t ? (lum(t.bg) < 0.3 ? t.bg : mix(t.ink, '#000000', 0.3)) : '#244a38';
@@ -1276,7 +1276,7 @@ td.who{width:22mm}td.mt{width:23mm;color:#3e443f}
     ${map ? `<h2>전시장 지도</h2><div class="mapb"><svg xmlns="http://www.w3.org/2000/svg" viewBox="${map.vb}">${map.body}</svg></div>${D.order.length ? '<p class="mapcap">숫자 순서대로 둘러보면 좋아요</p>' : ''}` : '<h2>찾아오시는 길</h2>'}
     ${D.place ? `<div class="where"><i></i><span>${esc(D.place)}</span></div>` : ''}${D.way ? `<div class="way">${esc(D.way)}</div>` : ''}
     ${staff ? `<div class="hr"></div><h2>임원진 소개</h2>${staff}` : ''}
-    ${qr ? `<div class="qr"><img src="${qr}" alt=""><div>휴대폰 카메라로 찍으면<br>작품 설명과 관람 순서를 볼 수 있어요</div></div>` : ''}
+    ${qr ? `<div class="qr"><img src="${qr}" alt="" style="image-rendering:pixelated"><div>휴대폰 카메라로 찍으면<br>작품 설명과 관람 순서를 볼 수 있어요</div></div>` : ''}
   </div>
   <div class="pn cover">${pat ? `<img class="pat" src="${pat}" alt="">` : ''}<div class="in">
     ${ti ? `<img class="ti" src="${ti}" alt="${esc(title)}">` : `<div class="tt">${esc(title)}</div>${D.sub ? `<div class="sb">${esc(D.sub)}</div>` : ''}`}
@@ -1437,7 +1437,7 @@ async function pdfSheet(){
   const f = $('#lfif'), b = $('[data-a="lf-pdf"]'); if (!f || !f.contentWindow.__pdf) return;
   const kind = S.sheet, name = `${X.ex.title || '목방 전시회'} ${kind === 'qr' ? '입구 QR' : kind === 'plate' ? '명패' : kind === 'guest' ? '방명록 카드' : '리플렛'}.pdf`;
   if (b){ b.disabled = true; b.textContent = 'PDF 만드는 중…'; }
-  try { const card = (kind === 'plate' || kind === 'guest') && platePaper() === 'card'; const G = PLATE_G[kind]; const hi = kind === 'plate' || kind === 'guest'; await (card ? f.contentWindow.__pdf(name, 'landscape', G.w, G.h, true) : f.contentWindow.__pdf(name, kind === 'leaflet' || kind === 'guest' ? 'landscape' : 'portrait', 0, 0, hi)); toast('PDF를 만들었어요. 받은 파일을 확인해 주세요'); }
+  try { const card = (kind === 'plate' || kind === 'guest') && platePaper() === 'card'; const G = PLATE_G[kind]; const hi = true;   /* 63zk판: QR · 리플렛까지 모두 약 384 dpi PNG */ await (card ? f.contentWindow.__pdf(name, 'landscape', G.w, G.h, true) : f.contentWindow.__pdf(name, kind === 'leaflet' || kind === 'guest' ? 'landscape' : 'portrait', 0, 0, hi)); toast('PDF를 만들었어요. 받은 파일을 확인해 주세요'); }
   catch(e){ toast(e.message || 'PDF를 만들지 못했어요'); }
   finally { if (b){ b.disabled = false; b.textContent = 'PDF 만들기'; } }
 }
